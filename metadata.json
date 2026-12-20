@@ -1,0 +1,6 @@
+{
+  "name": "揪茶趣 JiuCha",
+  "description": "手機掃菜單訂飲料與好友揪團神器：拍照自動解析所有品項、自由客製化冰塊甜度加料、自動計算每人金額，並支援 LINE 快速結帳與一鍵分帳。",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

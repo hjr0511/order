@@ -1,0 +1,341 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function getRoom(roomId) {
+      return get(/databases/$(database)/documents/rooms/$(roomId));
+    }
+
+    function getRoomAfter(roomId) {
+      return getAfter(/databases/$(database)/documents/rooms/$(roomId));
+    }
+
+    function isHost(roomId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+        getRoom(roomId).data.hostId == request.auth.uid;
+    }
+
+    function isMember(roomId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid));
+    }
+
+    function isValidUserProfile(d) {
+      return d.keys().hasAll(['uid', 'displayName', 'linePayUrl', 'lineId', 'bankHint', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['uid', 'displayName', 'linePayUrl', 'lineId', 'bankHint', 'createdAt', 'updatedAt']) &&
+        isValidId(d.uid) &&
+        d.uid == request.auth.uid &&
+        d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60 &&
+        d.linePayUrl is string && d.linePayUrl.size() <= 300 &&
+        d.lineId is string && d.lineId.size() <= 60 &&
+        d.bankHint is string && d.bankHint.size() <= 120 &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidGroupRoom(d) {
+      return d.keys().hasAll([
+          'roomCode', 'title', 'shopName', 'shopPhone', 'hostId', 'hostName',
+          'status', 'deliveryFee', 'discountAmount', 'splitMode', 'deadlineText',
+          'linePayUrl', 'linePayNote', 'memberIds', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'roomCode', 'title', 'shopName', 'shopPhone', 'hostId', 'hostName',
+          'status', 'deliveryFee', 'discountAmount', 'splitMode', 'deadlineText',
+          'linePayUrl', 'linePayNote', 'memberIds', 'createdAt', 'updatedAt'
+        ]) &&
+        d.roomCode is string && d.roomCode.size() >= 4 && d.roomCode.size() <= 16 && d.roomCode.matches('^[A-Z0-9\\-]+$') &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 80 &&
+        d.shopName is string && d.shopName.size() >= 1 && d.shopName.size() <= 80 &&
+        d.shopPhone is string && d.shopPhone.size() <= 30 &&
+        isValidId(d.hostId) &&
+        d.hostName is string && d.hostName.size() >= 1 && d.hostName.size() <= 60 &&
+        d.status in ['open', 'locked', 'completed'] &&
+        d.deliveryFee is number && d.deliveryFee >= 0 && d.deliveryFee <= 5000 &&
+        d.discountAmount is number && d.discountAmount >= 0 && d.discountAmount <= 5000 &&
+        d.splitMode in ['equal_person', 'per_cup'] &&
+        d.deadlineText is string && d.deadlineText.size() <= 40 &&
+        d.linePayUrl is string && d.linePayUrl.size() <= 300 &&
+        d.linePayNote is string && d.linePayNote.size() <= 160 &&
+        d.memberIds is list && d.memberIds.size() >= 1 && d.memberIds.size() <= 40 && d.memberIds[0] is string &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidRoomMenu(d) {
+      return d.keys().hasAll(['roomId', 'hostId', 'shopName', 'categories', 'items', 'toppings', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['roomId', 'hostId', 'shopName', 'categories', 'items', 'toppings', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(d.roomId) &&
+        isValidId(d.hostId) &&
+        d.shopName is string && d.shopName.size() >= 1 && d.shopName.size() <= 80 &&
+        d.categories is list && d.categories.size() >= 1 && d.categories.size() <= 20 && d.categories[0] is string &&
+        d.items is list && d.items.size() >= 1 && d.items.size() <= 80 && d.items[0] is map &&
+        d.toppings is list && d.toppings.size() <= 25 && (d.toppings.size() == 0 || d.toppings[0] is map) &&
+        isValidId(d.updatedBy) &&
+        d.updatedBy == request.auth.uid &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidRoomMember(d) {
+      return d.keys().hasAll(['roomId', 'userId', 'displayName', 'role', 'paymentStatus', 'paymentNote', 'joinedAt', 'updatedAt']) &&
+        d.keys().hasOnly(['roomId', 'userId', 'displayName', 'role', 'paymentStatus', 'paymentNote', 'joinedAt', 'updatedAt']) &&
+        isValidId(d.roomId) &&
+        isValidId(d.userId) &&
+        d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60 &&
+        d.role in ['host', 'member'] &&
+        d.paymentStatus in ['unpaid', 'paid_reported', 'confirmed'] &&
+        d.paymentNote is string && d.paymentNote.size() <= 100 &&
+        d.joinedAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidDrinkOrder(d) {
+      return d.keys().hasAll([
+          'roomId', 'userId', 'orderedByName', 'drinkName', 'category',
+          'size', 'sugar', 'ice', 'toppings', 'basePrice', 'toppingsPrice',
+          'unitPrice', 'quantity', 'totalPrice', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'roomId', 'userId', 'orderedByName', 'drinkName', 'category',
+          'size', 'sugar', 'ice', 'toppings', 'basePrice', 'toppingsPrice',
+          'unitPrice', 'quantity', 'totalPrice', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(d.roomId) &&
+        isValidId(d.userId) &&
+        d.orderedByName is string && d.orderedByName.size() >= 1 && d.orderedByName.size() <= 60 &&
+        d.drinkName is string && d.drinkName.size() >= 1 && d.drinkName.size() <= 80 &&
+        d.category is string && d.category.size() >= 1 && d.category.size() <= 40 &&
+        d.size in ['M', 'L'] &&
+        d.sugar is string && d.sugar.size() >= 1 && d.sugar.size() <= 20 &&
+        d.ice is string && d.ice.size() >= 1 && d.ice.size() <= 20 &&
+        d.toppings is list && d.toppings.size() <= 10 && (d.toppings.size() == 0 || d.toppings[0] is string) &&
+        d.basePrice is number && d.basePrice >= 0 && d.basePrice <= 2000 &&
+        d.toppingsPrice is number && d.toppingsPrice >= 0 && d.toppingsPrice <= 1000 &&
+        d.unitPrice is number && d.unitPrice >= 0 && d.unitPrice <= 3000 &&
+        d.quantity is int && d.quantity >= 1 && d.quantity <= 50 &&
+        d.totalPrice is number && d.totalPrice >= 0 && d.totalPrice <= 150000 &&
+        d.note is string && d.note.size() <= 120 &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        isOwner(userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'linePayUrl', 'lineId', 'bankHint', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && (existing().hostId == request.auth.uid || request.auth.uid in existing().memberIds);
+
+      allow create: if isVerified() &&
+        isValidId(roomId) &&
+        isValidGroupRoom(incoming()) &&
+        incoming().hostId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().memberIds.size() == 1 &&
+        incoming().memberIds[0] == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid));
+
+      allow update: if isVerified() &&
+        isValidId(roomId) &&
+        isValidGroupRoom(incoming()) &&
+        existing().status != 'completed' &&
+        incoming().hostId == existing().hostId &&
+        incoming().roomCode == existing().roomCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            existing().hostId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'shopName', 'shopPhone', 'status', 'deliveryFee',
+              'discountAmount', 'splitMode', 'deadlineText', 'linePayUrl', 'linePayNote', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().status == 'open' &&
+            !(request.auth.uid in existing().memberIds) &&
+            (request.auth.uid in incoming().memberIds) &&
+            incoming().memberIds.size() == existing().memberIds.size() + 1 &&
+            incoming().memberIds.hasAll(existing().memberIds) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'updatedAt']) &&
+            existsAfter(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(roomId) && existing().hostId == request.auth.uid;
+
+      match /menus/{menuId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(menuId) && (isHost(roomId) || isMember(roomId));
+        allow list: if isSignedIn() && isValidId(roomId) && existing().roomId == roomId && (isHost(roomId) || isMember(roomId));
+
+        allow create: if isVerified() &&
+          isValidId(roomId) &&
+          isValidId(menuId) &&
+          isValidRoomMenu(incoming()) &&
+          incoming().roomId == roomId &&
+          incoming().hostId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/rooms/$(roomId)) &&
+          getRoomAfter(roomId).data.hostId == request.auth.uid;
+
+        allow update: if isVerified() &&
+          isValidId(roomId) &&
+          isValidId(menuId) &&
+          isValidRoomMenu(incoming()) &&
+          existing().roomId == roomId &&
+          incoming().roomId == existing().roomId &&
+          incoming().hostId == existing().hostId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isHost(roomId) &&
+          getRoom(roomId).data.status != 'completed' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['shopName', 'categories', 'items', 'toppings', 'updatedBy', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(roomId) && isValidId(menuId) && isHost(roomId);
+      }
+
+      match /members/{memberUid} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(memberUid) && (memberUid == request.auth.uid || isHost(roomId) || isMember(roomId));
+        allow list: if isSignedIn() && isValidId(roomId) && existing().roomId == roomId && (isHost(roomId) || isMember(roomId));
+
+        allow create: if isVerified() &&
+          isValidId(roomId) &&
+          isValidId(memberUid) &&
+          memberUid == request.auth.uid &&
+          isValidRoomMember(incoming()) &&
+          incoming().roomId == roomId &&
+          incoming().userId == request.auth.uid &&
+          incoming().paymentStatus == 'unpaid' &&
+          incoming().joinedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/rooms/$(roomId)) && (
+            (incoming().role == 'host' && getRoomAfter(roomId).data.hostId == request.auth.uid) ||
+            (incoming().role == 'member' && getRoomAfter(roomId).data.status == 'open' && request.auth.uid in getRoomAfter(roomId).data.memberIds)
+          );
+
+        allow update: if isVerified() &&
+          isValidId(roomId) &&
+          isValidId(memberUid) &&
+          isValidRoomMember(incoming()) &&
+          existing().roomId == roomId &&
+          incoming().roomId == existing().roomId &&
+          incoming().userId == existing().userId &&
+          incoming().role == existing().role &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+          getRoom(roomId).data.status != 'completed' && (
+            (
+              isHost(roomId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentNote', 'updatedAt'])
+            ) ||
+            (
+              memberUid == request.auth.uid &&
+              isMember(roomId) &&
+              incoming().paymentStatus in ['unpaid', 'paid_reported'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'paymentStatus', 'paymentNote', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isVerified() &&
+          isValidId(roomId) &&
+          isValidId(memberUid) &&
+          isHost(roomId) &&
+          memberUid != request.auth.uid;
+      }
+
+      match /orders/{orderId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(orderId) && (isHost(roomId) || isMember(roomId));
+        allow list: if isSignedIn() && isValidId(roomId) && existing().roomId == roomId && (isHost(roomId) || isMember(roomId));
+
+        allow create: if isVerified() &&
+          isValidId(roomId) &&
+          isValidId(orderId) &&
+          isValidDrinkOrder(incoming()) &&
+          incoming().roomId == roomId &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+          getRoom(roomId).data.status == 'open' &&
+          (isHost(roomId) || isMember(roomId));
+
+        allow update: if isVerified() &&
+          isValidId(roomId) &&
+          isValidId(orderId) &&
+          isValidDrinkOrder(incoming()) &&
+          existing().roomId == roomId &&
+          incoming().roomId == existing().roomId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+          getRoom(roomId).data.status == 'open' &&
+          (isHost(roomId) || isMember(roomId)) &&
+          (existing().userId == request.auth.uid || isHost(roomId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'orderedByName', 'size', 'sugar', 'ice', 'toppings',
+            'basePrice', 'toppingsPrice', 'unitPrice', 'quantity', 'totalPrice', 'note', 'updatedAt'
+          ]);
+
+        allow delete: if isVerified() &&
+          isValidId(roomId) &&
+          isValidId(orderId) &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+          getRoom(roomId).data.status == 'open' &&
+          (isHost(roomId) || isMember(roomId)) &&
+          (existing().userId == request.auth.uid || isHost(roomId));
+      }
+    }
+  }
+}

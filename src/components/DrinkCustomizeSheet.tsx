@@ -1,0 +1,366 @@
+import React, { useMemo, useState } from 'react';
+import { Check, Minus, Plus, X } from 'lucide-react';
+import {
+  HOT_OPTIONS,
+  ICE_OPTIONS,
+  SCHEMA_LIMITS,
+  SUGAR_OPTIONS,
+  type DrinkOrder,
+  type DrinkSize,
+  type MenuItem,
+  type ToppingOption,
+} from '../types';
+import { getDrinkThumbnail } from '../data/presetMenus';
+
+interface DrinkCustomizeSheetProps {
+  item: MenuItem;
+  toppings: ToppingOption[];
+  defaultOrdererName: string;
+  quickOrdererNames: string[];
+  onClose: () => void;
+  onConfirm: (order: Omit<DrinkOrder, 'id' | 'roomId' | 'userId'>) => Promise<void> | void;
+}
+
+export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
+  item,
+  toppings,
+  defaultOrdererName,
+  quickOrdererNames,
+  onClose,
+  onConfirm,
+}) => {
+  const hasDistinctSizes = item.priceM !== item.priceL;
+  const [size, setSize] = useState<DrinkSize>(hasDistinctSizes ? 'L' : 'L');
+  const [ice, setIce] = useState<string>('微冰');
+  const [sugar, setSugar] = useState<string>('微糖');
+  const [selectedToppings, setSelectedToppings] = useState<string[]>([]);
+  const [quantity, setQuantity] = useState<number>(1);
+  const [orderedByName, setOrderedByName] = useState<string>(defaultOrdererName);
+  const [note, setNote] = useState<string>('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const iceChoices = useMemo(() => {
+    return item.allowHot ? [...ICE_OPTIONS, ...HOT_OPTIONS] : [...ICE_OPTIONS];
+  }, [item.allowHot]);
+
+  const basePrice = size === 'L' ? item.priceL : item.priceM;
+
+  const toppingsPrice = useMemo(() => {
+    return selectedToppings.reduce((sum, name) => {
+      const found = toppings.find((t) => t.name === name);
+      return sum + (found?.price ?? 0);
+    }, 0);
+  }, [selectedToppings, toppings]);
+
+  const unitPrice = basePrice + toppingsPrice;
+  const totalPrice = unitPrice * quantity;
+
+  const toggleTopping = (name: string) => {
+    setSelectedToppings((prev) => {
+      if (prev.includes(name)) {
+        return prev.filter((t) => t !== name);
+      }
+      if (prev.length >= SCHEMA_LIMITS.MAX_ORDER_TOPPINGS) {
+        return prev;
+      }
+      return [...prev, name];
+    });
+  };
+
+  const handleSubmit = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await onConfirm({
+        orderedByName: orderedByName.trim().slice(0, SCHEMA_LIMITS.DISPLAY_NAME_MAX) || defaultOrdererName || '我',
+        drinkName: item.name,
+        category: item.category,
+        size,
+        sugar,
+        ice,
+        toppings: selectedToppings,
+        basePrice,
+        toppingsPrice,
+        unitPrice,
+        quantity,
+        totalPrice,
+        note: note.trim().slice(0, SCHEMA_LIMITS.NOTE_MAX),
+      });
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const thumbUrl = item.imageUrl || getDrinkThumbnail(item.category, item.name);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`客製化 ${item.name}`}
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-lg max-h-[90vh] bg-white rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden animate-sheet-up shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Mobile grab handle */}
+        <div className="sm:hidden pt-3 pb-1 flex justify-center">
+          <div className="w-10 h-1.5 rounded-full bg-[#D8D5CE]" />
+        </div>
+
+        {/* Header */}
+        <div className="flex items-start gap-4 px-5 pt-3 pb-4 border-b border-[#EEECE7]">
+          <div className="w-16 h-16 rounded-2xl overflow-hidden bg-[#F1EFEA] shrink-0">
+            <img
+              src={thumbUrl}
+              alt={item.name}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs text-[#5F6761] mb-0.5">{item.category}</p>
+            <h3 className="text-lg font-bold text-[#1A1D1B] leading-snug truncate">
+              {item.name}
+            </h3>
+            {item.description && (
+              <p className="text-xs text-[#5F6761] mt-1 line-clamp-2">
+                {item.description}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="關閉客製化視窗"
+            className="min-w-[44px] min-h-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-xl text-[#5F6761] hover:bg-[#F3F1EC] hover:text-[#1A1D1B] transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Customization Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
+          {/* Size Selection */}
+          <div>
+            <div className="flex items-baseline justify-between mb-2.5">
+              <span className="text-sm font-semibold text-[#1A1D1B]">杯型尺寸</span>
+              <span className="text-xs text-[#5F6761]">必選</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setSize('M')}
+                className={`min-h-[46px] px-4 py-2.5 rounded-xl border text-sm font-medium flex items-center justify-between transition-all ${
+                  size === 'M'
+                    ? 'border-[#1D6B4A] bg-[#1D6B4A]/8 text-[#1D6B4A]'
+                    : 'border-[#E7E5E0] bg-white text-[#1A1D1B] hover:border-[#CFCBC2]'
+                }`}
+              >
+                <span>中杯 M</span>
+                <span className="font-num text-xs">NT${item.priceM}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSize('L')}
+                className={`min-h-[46px] px-4 py-2.5 rounded-xl border text-sm font-medium flex items-center justify-between transition-all ${
+                  size === 'L'
+                    ? 'border-[#1D6B4A] bg-[#1D6B4A]/8 text-[#1D6B4A]'
+                    : 'border-[#E7E5E0] bg-white text-[#1A1D1B] hover:border-[#CFCBC2]'
+                }`}
+              >
+                <span>大杯 L</span>
+                <span className="font-num text-xs">NT${item.priceL}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Ice / Temperature */}
+          <div>
+            <div className="flex items-baseline justify-between mb-2.5">
+              <span className="text-sm font-semibold text-[#1A1D1B]">冰塊溫度</span>
+              <span className="text-xs text-[#5F6761]">
+                {item.allowHot ? '可做溫熱飲' : '限冷飲'}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {iceChoices.map((opt) => {
+                const active = ice === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setIce(opt)}
+                    className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-sm font-medium whitespace-nowrap transition-all ${
+                      active
+                        ? 'border-[#1D6B4A] bg-[#1D6B4A] text-white'
+                        : 'border-[#E7E5E0] bg-white text-[#1A1D1B] hover:border-[#CFCBC2]'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Sugar Level */}
+          <div>
+            <div className="flex items-baseline justify-between mb-2.5">
+              <span className="text-sm font-semibold text-[#1A1D1B]">甜度調整</span>
+              <span className="text-xs text-[#5F6761]">必選</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {SUGAR_OPTIONS.map((opt) => {
+                const active = sugar === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setSugar(opt)}
+                    className={`min-h-[44px] px-3 py-2 rounded-xl border text-sm font-medium whitespace-nowrap transition-all ${
+                      active
+                        ? 'border-[#1D6B4A] bg-[#1D6B4A] text-white'
+                        : 'border-[#E7E5E0] bg-white text-[#1A1D1B] hover:border-[#CFCBC2]'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Toppings */}
+          {toppings.length > 0 && (
+            <div>
+              <div className="flex items-baseline justify-between mb-2.5">
+                <span className="text-sm font-semibold text-[#1A1D1B]">加料口感</span>
+                <span className="text-xs text-[#5F6761]">可複選</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {toppings.map((t) => {
+                  const active = selectedToppings.includes(t.name);
+                  return (
+                    <button
+                      key={t.name}
+                      type="button"
+                      onClick={() => toggleTopping(t.name)}
+                      className={`min-h-[44px] px-3 py-2 rounded-xl border text-sm flex items-center justify-between gap-2 transition-all ${
+                        active
+                          ? 'border-[#1D6B4A] bg-[#1D6B4A]/8 text-[#1D6B4A] font-medium'
+                          : 'border-[#E7E5E0] bg-white text-[#1A1D1B] hover:border-[#CFCBC2]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 truncate">
+                        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        <span className="truncate">{t.name}</span>
+                      </span>
+                      <span className="font-num text-xs shrink-0">+${t.price}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Orderer Name (For Group Split!) */}
+          <div>
+            <div className="flex items-baseline justify-between mb-2">
+              <label
+                htmlFor="orderer-name"
+                className="text-sm font-semibold text-[#1A1D1B]"
+              >
+                訂購人姓名（自動歸戶分帳）
+              </label>
+            </div>
+            <input
+              id="orderer-name"
+              type="text"
+              value={orderedByName}
+              maxLength={SCHEMA_LIMITS.DISPLAY_NAME_MAX}
+              onChange={(e) => setOrderedByName(e.target.value)}
+              placeholder="輸入你的名字或幫朋友代點"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] text-sm text-[#1A1D1B] focus:outline-none focus:border-[#1D6B4A] focus:bg-white transition-colors"
+            />
+            {quickOrdererNames.length > 0 && (
+              <div className="flex items-center gap-2 mt-2 overflow-x-auto no-scrollbar pb-1">
+                {quickOrdererNames.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setOrderedByName(n)}
+                    className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                      orderedByName === n
+                        ? 'bg-[#1A1D1B] text-white'
+                        : 'bg-[#F1EFEA] text-[#5F6761] hover:text-[#1A1D1B]'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Note */}
+          <div>
+            <label
+              htmlFor="drink-note"
+              className="block text-sm font-semibold text-[#1A1D1B] mb-2"
+            >
+              備註（選填）
+            </label>
+            <input
+              id="drink-note"
+              type="text"
+              value={note}
+              maxLength={SCHEMA_LIMITS.NOTE_MAX}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="例如：不要吸管、多一點珍珠、茶味重一點"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] text-sm text-[#1A1D1B] focus:outline-none focus:border-[#1D6B4A] focus:bg-white transition-colors"
+            />
+          </div>
+        </div>
+
+        {/* Sticky Footer CTA */}
+        <div className="px-5 py-4 border-t border-[#EEECE7] bg-white pb-safe flex items-center gap-3">
+          <div className="flex items-center border border-[#E7E5E0] rounded-xl bg-[#FAF9F6]">
+            <button
+              type="button"
+              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              aria-label="減少杯數"
+              className="min-w-[44px] min-h-[48px] flex items-center justify-center text-[#1A1D1B] hover:bg-[#EEECE7] rounded-l-xl transition-colors"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
+            <span className="w-9 text-center font-num text-base font-semibold text-[#1A1D1B]">
+              {quantity}
+            </span>
+            <button
+              type="button"
+              onClick={() => setQuantity((q) => Math.min(SCHEMA_LIMITS.MAX_QTY, q + 1))}
+              aria-label="增加杯數"
+              className="min-w-[44px] min-h-[48px] flex items-center justify-center text-[#1A1D1B] hover:bg-[#EEECE7] rounded-r-xl transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={handleSubmit}
+            className="flex-1 min-h-[48px] px-5 rounded-xl bg-[#1D6B4A] text-white text-sm font-semibold hover:bg-[#16553A] active:scale-[0.98] transition-all disabled:opacity-60 flex items-center justify-between"
+          >
+            <span>{submitting ? '加入中...' : '加入揪團購物車'}</span>
+            <span className="font-num text-base">NT${totalPrice}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

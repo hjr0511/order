@@ -1,0 +1,362 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile storing display preferences and default LINE Pay checkout link.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "linePayUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "lineId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "bankHint": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "linePayUrl", "lineId", "bankHint", "createdAt", "updatedAt"]
+    },
+    "GroupRoom": {
+      "title": "GroupRoom",
+      "description": "Shared group drink ordering room with host metadata, split settings, and LINE payment instructions.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "shopName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "shopPhone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "hostId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "locked", "completed"]
+        },
+        "deliveryFee": {
+          "type": "number"
+        },
+        "discountAmount": {
+          "type": "number"
+        },
+        "splitMode": {
+          "type": "string",
+          "enum": ["equal_person", "per_cup"]
+        },
+        "deadlineText": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "linePayUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "linePayNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "memberIds": {
+          "type": "array",
+          "description": "Bounded list of joined member UIDs (max 40) for room listing queries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomCode",
+        "title",
+        "shopName",
+        "shopPhone",
+        "hostId",
+        "hostName",
+        "status",
+        "deliveryFee",
+        "discountAmount",
+        "splitMode",
+        "deadlineText",
+        "linePayUrl",
+        "linePayNote",
+        "memberIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomMenu": {
+      "title": "RoomMenu",
+      "description": "Scanned or selected beverage menu attached to a group order room.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shopName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "categories": {
+          "type": "array",
+          "description": "Bounded list of category names (max 20)."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of drink menu items (max 80)."
+        },
+        "toppings": {
+          "type": "array",
+          "description": "Bounded list of available toppings (max 25)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roomId", "hostId", "shopName", "categories", "items", "toppings", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "RoomMember": {
+      "title": "RoomMember",
+      "description": "Participant membership and LINE bill-split payment tracking inside a group room.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "role": {
+          "type": "string",
+          "enum": ["host", "member"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["unpaid", "paid_reported", "confirmed"]
+        },
+        "paymentNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roomId", "userId", "displayName", "role", "paymentStatus", "paymentNote", "joinedAt", "updatedAt"]
+    },
+    "DrinkOrder": {
+      "title": "DrinkOrder",
+      "description": "Individual customized drink item placed into the group cart.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "drinkName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "size": {
+          "type": "string",
+          "enum": ["M", "L"]
+        },
+        "sugar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "ice": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "toppings": {
+          "type": "array",
+          "description": "Bounded list of selected topping names (max 10)."
+        },
+        "basePrice": {
+          "type": "number"
+        },
+        "toppingsPrice": {
+          "type": "number"
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "totalPrice": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "userId",
+        "orderedByName",
+        "drinkName",
+        "category",
+        "size",
+        "sugar",
+        "ice",
+        "toppings",
+        "basePrice",
+        "toppingsPrice",
+        "unitPrice",
+        "quantity",
+        "totalPrice",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user settings and LINE Pay checkout defaults."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/GroupRoom" },
+      "description": "Group drink ordering rooms."
+    },
+    "/rooms/{roomId}/menus/{menuId}": {
+      "schema": { "$ref": "#/entities/RoomMenu" },
+      "description": "Scanned or selected beverage menus for each group room."
+    },
+    "/rooms/{roomId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/RoomMember" },
+      "description": "Joined friends and their LINE payment status in a group room."
+    },
+    "/rooms/{roomId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/DrinkOrder" },
+      "description": "Customized drink cart items inside a group room."
+    }
+  }
+}
