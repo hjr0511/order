@@ -96,13 +96,19 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
       const { base64, mimeType, previewUrl: url } = await compressImageToBase64(file);
       setPreviewUrl(url);
 
-      const response = await fetch('/api/scan-menu', {
+      const response = await fetch(new URL('api/scan-menu', window.location.href), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ imageBase64: base64, mimeType }),
       });
 
-      const data = await response.json();
+      const raw = await response.text();
+      let data: { error?: string } & Partial<MenuData> = {};
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch {
+        throw new Error('目前是靜態網頁，無法連線菜單辨識服務。請改用下方範例茶單，或稍後在有伺服器的環境再掃描。');
+      }
       if (!response.ok) {
         throw new Error(data.error || '菜單辨識失敗，請重新拍攝清晰的菜單照片。');
       }
@@ -110,7 +116,11 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
       setDraftMenu(data as MenuData);
       setNewItemCategory((data.categories && data.categories[0]) || '招牌飲品');
     } catch (err) {
-      setError(err instanceof Error ? err.message : '無法解析菜單，請稍後再試。');
+      if (err instanceof TypeError) {
+        setError('目前是靜態網頁，無法連線菜單辨識服務。請改用下方範例茶單，或稍後在有伺服器的環境再掃描。');
+      } else {
+        setError(err instanceof Error ? err.message : '無法解析菜單，請稍後再試。');
+      }
     } finally {
       setScanning(false);
     }
