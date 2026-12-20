@@ -7,7 +7,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import type { DrinkOrder, RoomStatus } from '../types';
+import { SCHEMA_LIMITS, type DrinkOrder, type RoomStatus } from '../types';
 import {
   formatCustomization,
   type GroupBillSummary,
@@ -84,7 +84,7 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({
                   {person.name}
                 </span>
                 <span className="font-num text-xs font-semibold text-[#5F6761]">
-                  小計 NT${person.finalAmount}
+                  飲料小計 NT${person.drinksSubtotal}
                 </span>
               </div>
 
@@ -137,8 +137,9 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({
                             <button
                               type="button"
                               onClick={() => onUpdateQty(order, order.quantity + 1)}
+                              disabled={order.quantity >= SCHEMA_LIMITS.MAX_QTY}
                               aria-label="增加一杯"
-                              className="w-7 h-7 rounded-lg border border-[#E7E5E0] flex items-center justify-center text-[#5F6761] hover:bg-[#F3F1EC]"
+                              className="w-7 h-7 rounded-lg border border-[#E7E5E0] flex items-center justify-center text-[#5F6761] hover:bg-[#F3F1EC] disabled:opacity-40"
                             >
                               <Plus className="w-3.5 h-3.5" />
                             </button>

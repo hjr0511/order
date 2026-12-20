@@ -87,6 +87,15 @@ export const GroupRoomModal: React.FC<GroupRoomModalProps> = ({
     }
   }, [activeRoom, isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   const shareUrl = activeRoom
     ? `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(activeRoom.roomCode)}`
     : '';

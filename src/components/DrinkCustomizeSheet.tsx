@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Minus, Plus, X } from 'lucide-react';
 import {
   HOT_OPTIONS,
@@ -29,8 +29,7 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const hasDistinctSizes = item.priceM !== item.priceL;
-  const [size, setSize] = useState<DrinkSize>(hasDistinctSizes ? 'L' : 'L');
+  const [size, setSize] = useState<DrinkSize>('M');
   const [ice, setIce] = useState<string>('微冰');
   const [sugar, setSugar] = useState<string>('微糖');
   const [selectedToppings, setSelectedToppings] = useState<string[]>([]);
@@ -38,6 +37,14 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
   const [orderedByName, setOrderedByName] = useState<string>(defaultOrdererName);
   const [note, setNote] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const iceChoices = useMemo(() => {
     return item.allowHot ? [...ICE_OPTIONS, ...HOT_OPTIONS] : [...ICE_OPTIONS];

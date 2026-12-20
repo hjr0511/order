@@ -216,7 +216,7 @@ export async function createGroupRoom(params: {
 
     // Migrate any local sandbox drinks the host already picked before creating the cloud room
     if (params.initialOrders && params.initialOrders.length > 0) {
-      for (const ord of params.initialOrders.slice(0, 15)) {
+      for (const ord of params.initialOrders.slice(0, 120)) {
         await addDrinkOrder(roomId, params.uid, ord);
       }
     }

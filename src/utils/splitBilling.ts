@@ -53,6 +53,29 @@ export function formatCustomization(order: Pick<DrinkOrder, 'size' | 'ice' | 'su
   return parts.join(' · ');
 }
 
+/** Split `total` whole dollars by weight so the shares always add back to `total`. */
+function allocateByWeight(total: number, weights: number[]): number[] {
+  const count = weights.length;
+  if (count === 0 || total <= 0) return weights.map(() => 0);
+
+  const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
+  const effectiveWeights = weightSum > 0 ? weights : weights.map(() => 1);
+  const effectiveSum = weightSum > 0 ? weightSum : count;
+
+  const raw = effectiveWeights.map((weight) => (total * weight) / effectiveSum);
+  const shares = raw.map((value) => Math.floor(value));
+  let remainder = total - shares.reduce((sum, share) => sum + share, 0);
+  const order = raw
+    .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+
+  for (let i = 0; i < order.length && remainder > 0; i += 1) {
+    shares[order[i].index] += 1;
+    remainder -= 1;
+  }
+  return shares;
+}
+
 export function calculateGroupBill(
   orders: DrinkOrder[],
   members: RoomMember[],
@@ -92,40 +115,27 @@ export function calculateGroupBill(
   const effectiveDiscount = Math.min(drinksTotal + safeDelivery, safeDiscount);
   const grandTotal = Math.max(0, drinksTotal + safeDelivery - effectiveDiscount);
 
-  const personCount = grouped.size;
   const people: PersonBill[] = [];
-
-  let allocatedDelivery = 0;
-  let allocatedDiscount = 0;
   const entries = Array.from(grouped.entries());
+  const cupCounts = entries.map(([, entry]) =>
+    entry.orders.reduce((sum, order) => sum + order.quantity, 0),
+  );
+  const drinkTotals = entries.map(([, entry]) =>
+    entry.orders.reduce((sum, order) => sum + order.totalPrice, 0),
+  );
+  const deliveryWeights =
+    splitMode === 'per_cup' && totalCups > 0 ? cupCounts : entries.map(() => 1);
+  const deliveryShares = allocateByWeight(safeDelivery, deliveryWeights);
+  const payableBeforeDiscount = drinkTotals.map(
+    (drinks, index) => drinks + (deliveryShares[index] || 0),
+  );
+  const discountShares = allocateByWeight(effectiveDiscount, payableBeforeDiscount);
 
   entries.forEach(([key, entry], idx) => {
-    const isLast = idx === entries.length - 1;
-    const cupCount = entry.orders.reduce((s, o) => s + o.quantity, 0);
-    const drinksSubtotal = entry.orders.reduce((s, o) => s + o.totalPrice, 0);
-
-    let deliveryShare = 0;
-    if (safeDelivery > 0 && personCount > 0) {
-      if (isLast) {
-        deliveryShare = Math.max(0, safeDelivery - allocatedDelivery);
-      } else if (splitMode === 'per_cup' && totalCups > 0) {
-        deliveryShare = Math.round((safeDelivery * cupCount) / totalCups);
-      } else {
-        deliveryShare = Math.round(safeDelivery / personCount);
-      }
-      allocatedDelivery += deliveryShare;
-    }
-
-    let discountShare = 0;
-    if (effectiveDiscount > 0 && drinksTotal > 0) {
-      if (isLast) {
-        discountShare = Math.max(0, effectiveDiscount - allocatedDiscount);
-      } else {
-        discountShare = Math.round((effectiveDiscount * drinksSubtotal) / drinksTotal);
-      }
-      allocatedDiscount += discountShare;
-    }
-
+    const cupCount = cupCounts[idx];
+    const drinksSubtotal = drinkTotals[idx];
+    const deliveryShare = deliveryShares[idx] || 0;
+    const discountShare = discountShares[idx] || 0;
     const finalAmount = Math.max(0, drinksSubtotal + deliveryShare - discountShare);
 
     const matchedMember =
@@ -153,7 +163,7 @@ export function calculateGroupBill(
   people.sort((a, b) => b.finalAmount - a.finalAmount);
 
   const paidTotal = people
-    .filter((p) => p.paymentStatus === 'confirmed' || p.paymentStatus === 'paid_reported')
+    .filter((p) => p.paymentStatus === 'confirmed')
     .reduce((sum, p) => sum + p.finalAmount, 0);
   const unpaidTotal = Math.max(0, grandTotal - paidTotal);
 

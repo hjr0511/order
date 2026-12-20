@@ -30,6 +30,7 @@ import {
   DEFAULT_TEA_MENU,
   getDrinkThumbnail,
 } from './data/presetMenus';
+import { SCHEMA_LIMITS } from './types';
 import type {
   DrinkOrder,
   GroupRoom,
@@ -418,14 +419,15 @@ export default function App() {
     if (isCloudRoom && activeRoomId) {
       await updateDrinkOrderQuantity(activeRoomId, order, nextQty);
     } else {
+      const cappedQty = Math.min(SCHEMA_LIMITS.MAX_QTY, nextQty);
       setLocalState((prev) => ({
         ...prev,
         orders:
-          nextQty <= 0
+          cappedQty <= 0
             ? prev.orders.filter((o) => o.id !== order.id)
             : prev.orders.map((o) =>
                 o.id === order.id
-                  ? { ...o, quantity: nextQty, totalPrice: o.unitPrice * nextQty }
+                  ? { ...o, quantity: cappedQty, totalPrice: o.unitPrice * cappedQty }
                   : o,
               ),
       }));
@@ -448,10 +450,19 @@ export default function App() {
       await updateRoomMenu(activeRoomId, user.uid, menu);
       showToast(`已更新揪團菜單：${menu.shopName}（${menu.items.length} 品項）`);
     } else {
+      if (localState.orders.length > 0) {
+        const confirmed = window.confirm(
+          `套用「${menu.shopName}」會清空目前購物車的 ${localState.orders.length} 筆飲品，並重設外送費與折扣。要繼續嗎？`,
+        );
+        if (!confirmed) return;
+      }
       setLocalState((prev) => ({
         ...prev,
         menu,
         orders: [],
+        deliveryFee: 0,
+        discountAmount: 0,
+        localPayments: {},
       }));
       showToast(`已套用菜單：${menu.shopName}（${menu.items.length} 品項）`);
     }
@@ -565,6 +576,8 @@ export default function App() {
             ? '已回報 LINE 付款，通知主揪確認'
             : `已重設 ${person.name} 付款狀態`,
       );
+    } else if (isCloudRoom) {
+      showToast(`找不到「${person.name}」的團員資料，請改用團員顯示名稱點餐後再更新付款狀態`);
     } else {
       setLocalState((prev) => ({
         ...prev,
@@ -898,7 +911,7 @@ export default function App() {
               <SplitCheckoutView
                 shopName={currentMenu.shopName}
                 shopPhone={currentMenu.shopPhone}
-                roomTitle={isCloudRoom ? activeRoom!.title : `${currentMenu.shopName} 點飲料團`}
+                roomTitle={isCloudRoom ? activeRoom!.title : '點飲料團'}
                 activeRoom={activeRoom}
                 currentUserId={user?.uid ?? null}
                 isHost={isHost}

@@ -103,6 +103,15 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
   }, [deliveryFee, discountAmount, splitMode, linePayUrl, linePayNote]);
 
   useEffect(() => {
+    if (!checkoutPerson) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setCheckoutPerson(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [checkoutPerson]);
+
+  useEffect(() => {
     if (!checkoutPerson || !linePayUrl) {
       setPayQrUrl('');
       return;
