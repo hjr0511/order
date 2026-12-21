@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import {
   initializeAppCheck,
-  ReCaptchaEnterpriseProvider,
+  ReCaptchaV3Provider,
 } from 'firebase/app-check';
 import {
   getAuth,
@@ -28,7 +28,7 @@ function initAppCheck() {
   if (!siteKey) return;
 
   initializeAppCheck(app, {
-    provider: new ReCaptchaEnterpriseProvider(siteKey),
+    provider: new ReCaptchaV3Provider(siteKey),
     isTokenAutoRefreshEnabled: true,
   });
 }
