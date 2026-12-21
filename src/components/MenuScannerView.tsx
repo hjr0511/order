@@ -253,7 +253,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
                 <span>{scanMessage}</span>
               </div>
               <p className="text-xs text-[#5F6761] mt-1.5">
-                系統會解析分類、飲品名稱、M/L 價格與加料表。本機辨識首次使用時需下載中文字庫，可能需要稍候。
+                系統會用 AI 解析分類、飲品名稱、M/L 價格與加料表。若 AI 暫時不可用，會改用本機文字辨識。
               </p>
             </div>
           </div>
