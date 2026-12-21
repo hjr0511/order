@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { MenuData, MenuItem } from '../types';
 import { SAMPLE_SCANNED_MENUS } from '../data/presetMenus';
+import { scanMenuImage } from '../services/clientMenuScan';
 
 interface MenuScannerViewProps {
   currentMenu: MenuData;
@@ -78,6 +79,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [scanMessage, setScanMessage] = useState('正在辨識所有飲料品項與中大杯價格...');
   const [error, setError] = useState<string | null>(null);
   const [draftMenu, setDraftMenu] = useState<MenuData | null>(null);
   const [applying, setApplying] = useState(false);
@@ -91,36 +93,23 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
     setError(null);
     setScanning(true);
     setDraftMenu(null);
+    setScanMessage('正在辨識所有飲料品項與中大杯價格...');
 
     try {
       const { base64, mimeType, previewUrl: url } = await compressImageToBase64(file);
       setPreviewUrl(url);
 
-      const response = await fetch(new URL('api/scan-menu', window.location.href), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64: base64, mimeType }),
+      const data = await scanMenuImage({
+        imageBase64: base64,
+        mimeType,
+        previewUrl: url,
+        onProgress: (progress) => setScanMessage(progress.message),
       });
 
-      const raw = await response.text();
-      let data: { error?: string } & Partial<MenuData> = {};
-      try {
-        data = raw ? JSON.parse(raw) : {};
-      } catch {
-        throw new Error('目前是靜態網頁，無法連線菜單辨識服務。請改用下方範例茶單，或稍後在有伺服器的環境再掃描。');
-      }
-      if (!response.ok) {
-        throw new Error(data.error || '菜單辨識失敗，請重新拍攝清晰的菜單照片。');
-      }
-
-      setDraftMenu(data as MenuData);
+      setDraftMenu(data);
       setNewItemCategory((data.categories && data.categories[0]) || '招牌飲品');
     } catch (err) {
-      if (err instanceof TypeError) {
-        setError('目前是靜態網頁，無法連線菜單辨識服務。請改用下方範例茶單，或稍後在有伺服器的環境再掃描。');
-      } else {
-        setError(err instanceof Error ? err.message : '無法解析菜單，請稍後再試。');
-      }
+      setError(err instanceof Error ? err.message : '無法解析菜單，請稍後再試。');
     } finally {
       setScanning(false);
     }
@@ -261,10 +250,10 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
             <div className="flex-1 text-center sm:text-left">
               <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#1D6B4A]">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>正在辨識所有飲料品項與中大杯價格...</span>
+                <span>{scanMessage}</span>
               </div>
               <p className="text-xs text-[#5F6761] mt-1.5">
-                AI 正在逐行解析分類、飲品名稱、M/L 價格與加料表，通常需約 3–6 秒。
+                系統會解析分類、飲品名稱、M/L 價格與加料表。本機辨識首次使用時需下載中文字庫，可能需要稍候。
               </p>
             </div>
           </div>
