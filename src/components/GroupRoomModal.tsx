@@ -125,6 +125,10 @@ export const GroupRoomModal: React.FC<GroupRoomModalProps> = ({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (currentMenu.items.length === 0) {
+      setError('請先掃描菜單，再建立揪團房間。');
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
@@ -375,8 +379,11 @@ export const GroupRoomModal: React.FC<GroupRoomModalProps> = ({
               {tab === 'create' && (
                 <form onSubmit={handleCreate} className="space-y-4">
                   <div className="p-3.5 rounded-2xl bg-[#F8F7F4] border border-[#EEECE7] text-xs text-[#5F6761]">
-                    將以目前菜單「<strong className="text-[#1A1D1B]">{currentMenu.shopName}</strong>（{currentMenu.items.length} 品項）」開團
-                    {localOrderCount > 0 ? `，並自動帶入你剛選的 ${localOrderCount} 筆飲品。` : '。'}
+                    {currentMenu.items.length === 0
+                      ? '目前還沒有菜單。請先掃描菜單，再建立揪團房間。'
+                      : `將以目前菜單「${currentMenu.shopName}」（${currentMenu.items.length} 品項）開團${
+                          localOrderCount > 0 ? `，並自動帶入你剛選的 ${localOrderCount} 筆飲品。` : '。'
+                        }`}
                   </div>
 
                   <div>
@@ -481,7 +488,7 @@ export const GroupRoomModal: React.FC<GroupRoomModalProps> = ({
 
                   <button
                     type="submit"
-                    disabled={busy}
+                    disabled={busy || currentMenu.items.length === 0}
                     className="w-full min-h-[48px] px-5 rounded-xl bg-[#1D6B4A] text-white text-sm font-semibold hover:bg-[#16553A] transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
                   >
                     <Plus className="w-4 h-4" />

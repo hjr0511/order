@@ -6,11 +6,9 @@ import {
   ImagePlus,
   Loader2,
   Plus,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import type { MenuData, MenuItem } from '../types';
-import { SAMPLE_SCANNED_MENUS } from '../data/presetMenus';
 import { scanMenuImage } from '../services/clientMenuScan';
 
 interface MenuScannerViewProps {
@@ -430,49 +428,6 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
         </section>
       )}
 
-      {/* Quick Preset Tea Menus (For instant testing without a physical paper menu) */}
-      <section className="bg-white border border-[#E7E5E0] rounded-3xl p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <Sparkles className="w-4 h-4 text-[#1D6B4A]" />
-          <h3 className="text-base font-bold text-[#1A1D1B]">
-            手邊沒有紙本菜單？直接載入範例茶單體驗
-          </h3>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {SAMPLE_SCANNED_MENUS.map((preset) => {
-            const isCurrent = currentMenu.shopName === preset.shopName;
-            return (
-              <button
-                key={preset.shopName}
-                type="button"
-                disabled={isRoomActive && !canEditRoomMenu}
-                onClick={() => {
-                  setDraftMenu(preset);
-                  setError(null);
-                  setPreviewUrl(null);
-                }}
-                className={`text-left p-4 rounded-2xl border transition-all disabled:opacity-50 ${
-                  isCurrent
-                    ? 'border-[#1D6B4A] bg-[#1D6B4A]/5'
-                    : 'border-[#E7E5E0] hover:border-[#CFCBC2] bg-[#FAF9F6]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-sm text-[#1A1D1B]">
-                    {preset.shopName}
-                  </span>
-                  <span className="text-xs text-[#5F6761] font-num">
-                    {preset.items.length} 品項
-                  </span>
-                </div>
-                <p className="text-xs text-[#5F6761] mt-1">
-                  {preset.categories.join(' · ')}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      </section>
     </div>
   );
 };

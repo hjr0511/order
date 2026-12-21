@@ -27,8 +27,9 @@ import {
 } from './firebase';
 import {
   ASSETS,
-  DEFAULT_TEA_MENU,
+  EMPTY_MENU,
   getDrinkThumbnail,
+  isBuiltInSampleMenu,
 } from './data/presetMenus';
 import { SCHEMA_LIMITS } from './types';
 import type {
@@ -82,16 +83,17 @@ function loadLocalSandbox(): LocalSandboxState {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed?.menu?.items?.length) {
+      if (parsed?.menu && Array.isArray(parsed.menu.items)) {
+        const sampleMenu = isBuiltInSampleMenu(parsed.menu);
         return {
-          menu: parsed.menu,
-          orders: Array.isArray(parsed.orders) ? parsed.orders : [],
-          deliveryFee: Number(parsed.deliveryFee || 0),
-          discountAmount: Number(parsed.discountAmount || 0),
+          menu: sampleMenu ? EMPTY_MENU : parsed.menu,
+          orders: sampleMenu ? [] : Array.isArray(parsed.orders) ? parsed.orders : [],
+          deliveryFee: sampleMenu ? 0 : Number(parsed.deliveryFee || 0),
+          discountAmount: sampleMenu ? 0 : Number(parsed.discountAmount || 0),
           splitMode: parsed.splitMode === 'per_cup' ? 'per_cup' : 'equal_person',
           linePayUrl: String(parsed.linePayUrl || ''),
           linePayNote: String(parsed.linePayNote || ''),
-          localPayments: parsed.localPayments || {},
+          localPayments: sampleMenu ? {} : parsed.localPayments || {},
         };
       }
     }
@@ -99,7 +101,7 @@ function loadLocalSandbox(): LocalSandboxState {
     // Fallback to defaults
   }
   return {
-    menu: DEFAULT_TEA_MENU,
+    menu: EMPTY_MENU,
     orders: [],
     deliveryFee: 0,
     discountAmount: 0,
@@ -699,7 +701,13 @@ export default function App() {
             {activeTab === 'menu' && (
               <>
                 {/* Editorial Hero Banner */}
-                <section className="relative rounded-3xl overflow-hidden bg-[#1A1D1B] min-h-[210px] sm:min-h-[240px] flex items-end">
+                <section
+                  className={`relative rounded-3xl overflow-hidden bg-[#1A1D1B] flex items-end ${
+                    currentMenu.items.length === 0
+                      ? 'min-h-[168px] sm:min-h-[200px]'
+                      : 'min-h-[210px] sm:min-h-[240px]'
+                  }`}
+                >
                   <img
                     src={ASSETS.heroTeaBar}
                     alt="台灣手搖職人茶飲"
@@ -766,41 +774,59 @@ export default function App() {
                 )}
 
                 {/* Search & Category Filter Toolbar */}
-                <div className="space-y-3">
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-[#8A918C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={`搜尋 ${currentMenu.shopName} 的飲品名稱...`}
-                      className="w-full min-h-[46px] pl-10 pr-4 rounded-2xl border border-[#E7E5E0] bg-white text-sm text-[#1A1D1B] placeholder:text-[#8A918C] focus:outline-none focus:border-[#1D6B4A]"
-                    />
-                  </div>
+                {currentMenu.items.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-[#8A918C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder={`搜尋 ${currentMenu.shopName} 的飲品名稱...`}
+                        className="w-full min-h-[46px] pl-10 pr-4 rounded-2xl border border-[#E7E5E0] bg-white text-sm text-[#1A1D1B] placeholder:text-[#8A918C] focus:outline-none focus:border-[#1D6B4A]"
+                      />
+                    </div>
 
-                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                    {allCategories.map((cat) => {
-                      const active = selectedCategory === cat;
-                      return (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() => setSelectedCategory(cat)}
-                          className={`min-h-[42px] px-4 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
-                            active
-                              ? 'bg-[#1A1D1B] text-white'
-                              : 'bg-white border border-[#E7E5E0] text-[#5F6761] hover:text-[#1A1D1B]'
-                          }`}
-                        >
-                          {cat}
-                        </button>
-                      );
-                    })}
+                    <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                      {allCategories.map((cat) => {
+                        const active = selectedCategory === cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setSelectedCategory(cat)}
+                            className={`min-h-[42px] px-4 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
+                              active
+                                ? 'bg-[#1A1D1B] text-white'
+                                : 'bg-white border border-[#E7E5E0] text-[#5F6761] hover:text-[#1A1D1B]'
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Drink Items Grid */}
-                {filteredItems.length === 0 ? (
+                {currentMenu.items.length === 0 ? (
+                  <div className="bg-white border border-[#E7E5E0] rounded-3xl p-8 text-center">
+                    <p className="text-sm font-semibold text-[#1A1D1B]">
+                      還沒有菜單
+                    </p>
+                    <p className="text-sm text-[#5F6761] mt-1">
+                      請先掃描紙本菜單或上傳價目表，辨識完成後就能開始點餐。
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('scan')}
+                      className="mt-4 min-h-[44px] px-4 rounded-xl bg-[#1D6B4A] text-white text-xs font-semibold hover:bg-[#16553A]"
+                    >
+                      前往掃描菜單
+                    </button>
+                  </div>
+                ) : filteredItems.length === 0 ? (
                   <div className="bg-white border border-[#E7E5E0] rounded-3xl p-10 text-center">
                     <p className="text-sm font-semibold text-[#1A1D1B]">
                       找不到符合「{searchQuery}」的飲品
