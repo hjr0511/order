@@ -259,13 +259,17 @@ export function buildLineInviteText(params: {
   roomCode: string;
   deadlineText?: string;
   shareUrl: string;
+  menuKind?: 'drink' | 'meal';
 }): string {
+  const meal = params.menuKind === 'meal';
   const lines = [
-    `🧋 揪喝飲料囉！【${params.shopName}】`,
+    meal ? `🍱 揪團點餐囉！【${params.shopName}】` : `🧋 揪喝飲料囉！【${params.shopName}】`,
     `團名：${params.title}`,
     params.deadlineText ? `收單時間：${params.deadlineText}` : null,
     `房間代碼：${params.roomCode}`,
-    `點連結直接選冰塊甜度加料 👉 ${params.shareUrl}`,
+    meal
+      ? `點連結直接選份數、加點與備註 👉 ${params.shareUrl}`
+      : `點連結直接選冰塊甜度加料 👉 ${params.shareUrl}`,
   ].filter(Boolean);
   return lines.join('\n');
 }

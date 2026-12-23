@@ -120,6 +120,66 @@ HE 全糖 七分 五分 三分 無糖
     assert.equal(menu.items[1].priceM, 100);
   });
 
+  it('keeps four-digit meal prices instead of dropping or splitting them', () => {
+    const menu = parseMenuText(`
+海陸食堂
+套餐
+海陸雙人套餐 1280
+牛排 880
+雙人套餐 1000
+`);
+    assert.equal(menu.menuKind, 'meal');
+    assert.equal(menu.items.find((item) => item.name === '海陸雙人套餐')?.priceM, 1280);
+    assert.equal(menu.items.find((item) => item.name === '牛排')?.priceM, 880);
+    assert.equal(menu.items.find((item) => item.name === '雙人套餐')?.priceM, 1000);
+  });
+
+  it('keeps a bento menu as meals when items have two prices or sweetness labels', () => {
+    const menu = parseMenuText(`
+池上便當
+便當
+排骨便當 90
+雞腿便當 100/120
+甜度 半糖 無糖 全糖
+`);
+    assert.equal(menu.menuKind, 'meal');
+    assert.equal(menu.categories.includes('便當'), true);
+    const chicken = menu.items.find((item) => item.name === '雞腿便當');
+    assert.equal(chicken?.kind, 'meal');
+    assert.equal(chicken?.priceM, 100);
+    assert.equal(chicken?.priceL, 120);
+    assert.equal(chicken?.sizes, undefined);
+  });
+
+  it('keeps bento and rice categories instead of collapsing them into drinks', () => {
+    const menu = parseMenuText(`
+池上便當
+便當
+排骨便當 90
+燴飯
+牛肉燴飯 110
+`);
+    assert.deepEqual(menu.categories, ['便當', '燴飯']);
+    assert.equal(menu.items[0].category, '便當');
+    assert.equal(menu.items[1].category, '燴飯');
+  });
+
+  it('reads meal add-ons as toppings', () => {
+    const menu = parseMenuText(`
+池上便當
+排骨便當 90
+加點
+滷蛋 15
+加飯 10
+荷包蛋 20
+`);
+    assert.deepEqual(
+      menu.toppings.map((topping) => [topping.name, topping.price]),
+      [['滷蛋', 15], ['加飯', 10], ['荷包蛋', 20]],
+    );
+    assert.equal(menu.items.some((item) => item.name === '荷包蛋'), false);
+  });
+
   it('leaves toppings empty when the menu has no topping list', () => {
     const menu = parseMenuText(`
 山嵐茶飲

@@ -14,7 +14,7 @@ import { scanMenuImage } from '../services/clientMenuScan';
 import { imageFilesFromClipboard } from '../utils/clipboardImage';
 import { MAX_MENU_SCAN_IMAGES, mergeScannedMenus } from '../utils/mergeMenus';
 import { formatItemPrice, itemSizes } from '../utils/menuSizes';
-import { applyMenuKind, itemKindOf, menuKindOf } from '../utils/menuKind';
+import { applyMenuKind, itemKindOf, looksLikeDrinkItem, looksLikeMealItem, menuKindOf } from '../utils/menuKind';
 
 interface MenuScannerViewProps {
   currentMenu: MenuData;
@@ -231,6 +231,12 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
     const nextCats = draftMenu.categories.includes(cat)
       ? draftMenu.categories
       : [...draftMenu.categories, cat];
+    const itemName = newItemName.trim();
+    const itemKind = looksLikeDrinkItem(itemName, cat)
+      ? 'drink'
+      : looksLikeMealItem(itemName, cat)
+        ? 'meal'
+        : menuKindOf(draftMenu);
 
     setDraftMenu({
       ...draftMenu,
@@ -238,15 +244,15 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
       items: [
         {
           id: `manual_${Date.now()}`,
-          name: newItemName.trim(),
+          name: itemName,
           category: cat,
           priceM: pM,
-          priceL: pL,
+          priceL: itemKind === 'meal' ? pM : pL,
           description: '',
-          allowHot: menuKindOf(draftMenu) !== 'meal',
+          allowHot: itemKind !== 'meal',
           popular: false,
-          kind: menuKindOf(draftMenu),
-          ...(menuKindOf(draftMenu) === 'meal' ? { priceL: pM } : {}),
+          kind: itemKind,
+          ...(itemKind === 'drink' ? { sizes: ['M', 'L'] } : {}),
         },
         ...draftMenu.items,
       ],

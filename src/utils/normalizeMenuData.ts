@@ -14,10 +14,13 @@ function normalizeOptionList(value: unknown): string[] {
   return options;
 }
 
-function clampPrice(value: unknown, fallback: number, max: number): number {
+const MAX_ITEM_PRICE = 2000;
+const MAX_TOPPING_PRICE = 1000;
+
+function readPrice(value: unknown, max: number): number | null {
   const n = Math.round(Number(value));
-  if (!Number.isFinite(n)) return fallback;
-  return Math.max(0, Math.min(max, n));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.min(max, n);
 }
 
 function readItemSizes(item: Partial<MenuItem> & { size?: unknown; sizeMode?: unknown }): DrinkSize[] | undefined {
@@ -28,7 +31,7 @@ function normalizeItemPrices(item: Partial<MenuItem> & { size?: unknown; sizeMod
   priceM: number;
   priceL: number;
   sizes?: DrinkSize[];
-} {
+} | null {
   const sizes = readItemSizes(item);
   const rawM = Number(item.priceM);
   const rawL = Number(item.priceL);
@@ -36,17 +39,20 @@ function normalizeItemPrices(item: Partial<MenuItem> & { size?: unknown; sizeMod
   const hasL = Number.isFinite(rawL) && rawL > 0;
 
   if (sizes?.length === 1 && sizes[0] === 'L') {
-    const price = clampPrice(hasL ? rawL : rawM, 50, 2000) || 50;
+    const price = readPrice(hasL ? rawL : rawM, MAX_ITEM_PRICE);
+    if (price == null) return null;
     return { priceM: price, priceL: price, sizes };
   }
 
   if (sizes?.length === 1 && sizes[0] === 'M') {
-    const price = clampPrice(hasM ? rawM : rawL, 50, 2000) || 50;
+    const price = readPrice(hasM ? rawM : rawL, MAX_ITEM_PRICE);
+    if (price == null) return null;
     return { priceM: price, priceL: price, sizes };
   }
 
-  const priceM = clampPrice(hasM ? rawM : rawL, 50, 2000) || 50;
-  const priceL = Math.max(priceM, clampPrice(hasL ? rawL : priceM, priceM, 2000) || priceM);
+  const priceM = readPrice(hasM ? rawM : rawL, MAX_ITEM_PRICE);
+  if (priceM == null) return null;
+  const priceL = Math.max(priceM, readPrice(hasL ? rawL : priceM, MAX_ITEM_PRICE) || priceM);
   return sizes ? { priceM, priceL, sizes } : { priceM, priceL };
 }
 
@@ -55,9 +61,10 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
   const items: MenuItem[] = sourceItems
     .slice(0, 80)
     .filter((item) => typeof item?.name === 'string' && item.name.trim().length > 0)
-    .map((item, idx) => {
+    .flatMap((item, idx) => {
       const prices = normalizeItemPrices(item);
-      return {
+      if (!prices) return [];
+      return [{
         id: typeof item.id === 'string' && item.id ? item.id : `scan_${Date.now()}_${idx}`,
         name: String(item.name).trim().slice(0, 60),
         category: String(item.category || '招牌飲品').trim().slice(0, 30) || '招牌飲品',
@@ -68,7 +75,7 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
         allowHot: Boolean(item.allowHot),
         popular: Boolean(item.popular),
         ...(item.kind === 'meal' || item.kind === 'drink' ? { kind: item.kind } : {}),
-      };
+      }];
     });
 
   const categorySet = new Set<string>();
@@ -87,10 +94,14 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
     ? raw.toppings
         .slice(0, 20)
         .filter((topping) => typeof topping?.name === 'string' && topping.name.trim())
-        .map((topping) => ({
-          name: String(topping.name).trim().slice(0, 24),
-          price: clampPrice(topping.price, 10, 200),
-        }))
+        .flatMap((topping) => {
+          const price = readPrice(topping.price, MAX_TOPPING_PRICE);
+          if (price == null) return [];
+          return [{
+            name: String(topping.name).trim().slice(0, 24),
+            price,
+          }];
+        })
     : [];
 
   const sugarOptions = normalizeOptionList(raw?.sugarOptions);

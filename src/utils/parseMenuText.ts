@@ -1,8 +1,11 @@
 import type { DrinkSize, MenuData, MenuItem, ToppingOption } from '../types';
+import { looksLikeMealItem } from './menuKind';
 import { normalizeMenuData } from './normalizeMenuData';
 
 const COLD_ONLY_HINTS = ['冰沙', '氣泡', '多多', '冰茶', '鮮果', '果昔', '思慕昔', '果茶', '果韻', '葡萄柚', '檸檬'];
-const TOPPING_HEADERS = ['加料', '配料', '佐料', ' topping', 'toppings'];
+const TOPPING_HEADERS = ['加料', '配料', '佐料', '加點', '加購', '加選', ' topping', 'toppings'];
+const MAX_ITEM_PRICE = 2000;
+const MAX_TOPPING_PRICE = 1000;
 const SUGAR_TOKENS = ['一分糖', '七分糖', '五分糖', '三分糖', '正常糖', '全糖', '少糖', '半糖', '微糖', '無糖', '七分', '五分', '三分', '一分'];
 const ICE_TOKENS = ['完全去冰', '正常冰', '少冰', '微冰', '去冰', '常溫', '多冰', '正常', '溫', '熱'];
 
@@ -33,7 +36,37 @@ function readSweetnessAndIce(line: string): { sugarOptions: string[]; iceOptions
     iceOptions: hasIce ? iceOptions : [],
   };
 }
-const CATEGORY_HINTS = ['系列', '類', '茶', '奶', '特調', '拿鐵', '純茶', '鮮奶', '咖啡'];
+const CATEGORY_HINTS = [
+  '系列',
+  '類',
+  '茶',
+  '奶',
+  '特調',
+  '拿鐵',
+  '純茶',
+  '鮮奶',
+  '咖啡',
+  '便當',
+  '燴飯',
+  '炒飯',
+  '飯類',
+  '麵類',
+  '套餐',
+  '沙拉',
+  '三明治',
+  '咖哩',
+  '咖喱',
+  '甜點',
+  '小點',
+  '濃湯',
+  '湯品',
+  '義大利麵',
+  '丼飯',
+  '主餐',
+  '輕食',
+  '炸物',
+  '飲品',
+];
 const NOISE_HINTS = [
   '價目',
   '菜單',
@@ -85,8 +118,9 @@ function looksLikeShopName(line: string): boolean {
 function looksLikeCategory(line: string): boolean {
   if (/\d/.test(line)) return false;
   if (line.length < 2 || line.length > 12) return false;
-  if (looksLikeNoise(line) || looksLikeShopName(line)) return false;
-  return CATEGORY_HINTS.some((hint) => line.includes(hint)) || /系列|類$/.test(line);
+  if (looksLikeNoise(line)) return false;
+  if (CATEGORY_HINTS.some((hint) => line === hint || line.includes(hint)) || /系列|類$/.test(line)) return true;
+  return false;
 }
 
 function looksLikeToppingHeader(line: string): boolean {
@@ -113,17 +147,17 @@ function splitCategoryAndSizes(line: string): { name: string; sizes: DrinkSize[]
 }
 
 function parsePrices(line: string): { name: string; prices: number[] } | null {
-  const pair = line.match(/^(.*?)(\d{2,3})\s*[\/／:：]\s*(\d{2,3})\s*元?$/);
+  const pair = line.match(/^(.*?)(\d{1,4})\s*[\/／:：]\s*(\d{1,4})\s*元?$/);
   if (pair) {
     return { name: pair[1].trim(), prices: [Number(pair[2]), Number(pair[3])] };
   }
 
-  const dual = line.match(/^(.*?)(?:M|中杯)?\s*(\d{2,3})\s*(?:L|大杯)?\s+(\d{2,3})\s*元?$/i);
+  const dual = line.match(/^(.*?)(?:M|中杯)?\s*(\d{1,4})\s*(?:L|大杯)?\s+(\d{1,4})\s*元?$/i);
   if (dual && dual[1].trim()) {
     return { name: dual[1].replace(/[ML中大杯]/gi, '').trim(), prices: [Number(dual[2]), Number(dual[3])] };
   }
 
-  const single = line.match(/^(.*?)(\d{2,3})\s*元?$/);
+  const single = line.match(/^(.*?)(\d{1,4})\s*元?$/);
   if (single && single[1].trim()) {
     return { name: single[1].trim(), prices: [Number(single[2])] };
   }
@@ -192,22 +226,23 @@ export function parseMenuText(ocrText: string): MenuData {
 
     const parsed = parsePrices(line);
     if (parsed) {
-      const name = cleanItemName(parsed.name);
+      const name = cleanItemName(parsed.name.replace(/\+/g, ' '));
       if (!name || name.length < 2) continue;
       const singlePrice = parsed.prices.length === 1;
-      const markedSizes = singlePrice ? currentSizes : (['M', 'L'] as DrinkSize[]);
       const priceM = parsed.prices[0];
       const priceL = parsed.prices[1] ?? parsed.prices[0];
+      const mealItem = looksLikeMealItem(name, currentCategory);
+      const markedSizes = mealItem ? null : singlePrice ? currentSizes : (['M', 'L'] as DrinkSize[]);
       const toppingLike =
-        inToppings || (priceM <= 30 && /珍珠|椰果|粉粿|愛玉|布丁|奶蓋|仙草|茶凍|蘆薈|粉角|芋圓/.test(name));
+        inToppings || (priceM <= 30 && /珍珠|椰果|粉粿|愛玉|布丁|奶蓋|仙草|茶凍|蘆薈|粉角|芋圓|滷蛋|荷包蛋|加飯|加麵/.test(name));
 
       if (toppingLike) {
-        if (priceM < 5 || priceM > 40) continue;
+        if (priceM < 1 || priceM > MAX_TOPPING_PRICE) continue;
         toppings.push({ name: name.slice(0, 24), price: priceM });
         continue;
       }
 
-      if (priceM < 20 || priceM > 800) continue;
+      if (priceM < 20 || priceM > MAX_ITEM_PRICE || priceL > MAX_ITEM_PRICE) continue;
 
       if (!categories.includes(currentCategory)) {
         categories.push(currentCategory);
@@ -221,8 +256,9 @@ export function parseMenuText(ocrText: string): MenuData {
         priceL: Math.max(priceM, priceL),
         ...(markedSizes ? { sizes: markedSizes } : {}),
         description: '',
-        allowHot: allowHotDrink(name, currentCategory),
+        allowHot: mealItem ? false : allowHotDrink(name, currentCategory),
         popular: /★|☆|推薦|招牌/.test(line),
+        ...(mealItem ? { kind: 'meal' as const } : {}),
       });
       continue;
     }

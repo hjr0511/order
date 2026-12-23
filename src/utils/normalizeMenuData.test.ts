@@ -31,6 +31,33 @@ describe('normalizeMenuData', () => {
     assert.equal(menu.items[0].priceM, 45);
   });
 
+  it('drops items and toppings that have no printed price', () => {
+    const menu = normalizeMenuData({
+      shopName: '無價菜單',
+      items: [
+        { name: '四季春', category: '純茶', priceM: 30, priceL: 35 },
+        { name: '神秘特調', category: '純茶' },
+      ],
+      toppings: [
+        { name: '珍珠', price: 10 },
+        { name: '神秘加料' },
+      ],
+    });
+    assert.equal(menu.items.length, 1);
+    assert.equal(menu.items[0].name, '四季春');
+    assert.deepEqual(menu.toppings, [{ name: '珍珠', price: 10 }]);
+  });
+
+  it('keeps topping prices above 200', () => {
+    const menu = normalizeMenuData({
+      shopName: '加點食堂',
+      menuKind: 'meal',
+      items: [{ name: '牛排', category: '主餐', priceM: 880, priceL: 880 }],
+      toppings: [{ name: '升級套餐', price: 250 }],
+    });
+    assert.equal(menu.toppings[0].price, 250);
+  });
+
   it('keeps menu sweetness and ice labels', () => {
     const menu = normalizeMenuData({
       shopName: '喫茶小舖',
