@@ -1,15 +1,5 @@
 import type { MenuData, MenuItem, ToppingOption } from '../types';
 
-export const DEFAULT_SCAN_TOPPINGS: ToppingOption[] = [
-  { name: '珍珠', price: 10 },
-  { name: '白玉珍珠', price: 10 },
-  { name: '椰果', price: 10 },
-  { name: '粉粿', price: 15 },
-  { name: '愛玉', price: 10 },
-  { name: '布丁', price: 15 },
-  { name: '芝士奶蓋', price: 20 },
-];
-
 function clampPrice(value: unknown, fallback: number, max: number): number {
   const n = Math.round(Number(value));
   if (!Number.isFinite(n)) return fallback;
@@ -48,16 +38,15 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
     categorySet.add(item.category);
   }
 
-  const toppings =
-    Array.isArray(raw?.toppings) && raw.toppings.length > 0
-      ? raw.toppings
-          .slice(0, 20)
-          .filter((topping) => typeof topping?.name === 'string' && topping.name.trim())
-          .map((topping) => ({
-            name: String(topping.name).trim().slice(0, 24),
-            price: clampPrice(topping.price, 10, 200),
-          }))
-      : DEFAULT_SCAN_TOPPINGS;
+  const toppings = Array.isArray(raw?.toppings)
+    ? raw.toppings
+        .slice(0, 20)
+        .filter((topping) => typeof topping?.name === 'string' && topping.name.trim())
+        .map((topping) => ({
+          name: String(topping.name).trim().slice(0, 24),
+          price: clampPrice(topping.price, 10, 200),
+        }))
+    : [];
 
   return {
     shopName: String(raw?.shopName || '掃描手搖茶單').trim().slice(0, 60) || '掃描手搖茶單',

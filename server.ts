@@ -170,26 +170,15 @@ app.post('/api/scan-menu', async (req, res) => {
       categorySet.add(item.category);
     }
 
-    const defaultToppings = [
-      { name: '珍珠', price: 10 },
-      { name: '白玉珍珠', price: 10 },
-      { name: '椰果', price: 10 },
-      { name: '粉粿', price: 15 },
-      { name: '愛玉', price: 10 },
-      { name: '布丁', price: 15 },
-      { name: '芝士奶蓋', price: 20 },
-    ];
-
-    const safeToppings =
-      Array.isArray(parsed.toppings) && parsed.toppings.length > 0
-        ? parsed.toppings
-            .slice(0, 20)
-            .filter((t: Record<string, unknown>) => typeof t?.name === 'string' && t.name.trim())
-            .map((t: Record<string, unknown>) => ({
-              name: String(t.name).trim().slice(0, 24),
-              price: Math.max(0, Math.min(200, Math.round(Number(t.price) || 10))),
-            }))
-        : defaultToppings;
+    const safeToppings = Array.isArray(parsed.toppings)
+      ? parsed.toppings
+          .slice(0, 20)
+          .filter((t: Record<string, unknown>) => typeof t?.name === 'string' && t.name.trim())
+          .map((t: Record<string, unknown>) => ({
+            name: String(t.name).trim().slice(0, 24),
+            price: Math.max(0, Math.min(200, Math.round(Number(t.price) || 10))),
+          }))
+      : [];
 
     res.json({
       shopName: String(parsed.shopName || '掃描手搖茶單').trim().slice(0, 60),
