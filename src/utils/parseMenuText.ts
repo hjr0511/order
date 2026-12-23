@@ -1,5 +1,5 @@
 import type { MenuData, MenuItem, ToppingOption } from '../types';
-import { DEFAULT_SCAN_TOPPINGS, normalizeMenuData } from './normalizeMenuData';
+import { normalizeMenuData } from './normalizeMenuData';
 
 const COLD_ONLY_HINTS = ['冰沙', '氣泡', '多多', '冰茶', '鮮果', '果昔', '思慕昔', '果茶', '果韻', '葡萄柚', '檸檬'];
 const TOPPING_HEADERS = ['加料', '配料', '佐料', ' topping', 'toppings'];
@@ -179,6 +179,6 @@ export function parseMenuText(ocrText: string): MenuData {
     shopPhone,
     categories: categories.length > 0 ? categories : ['招牌飲品'],
     items,
-    toppings: toppings.length > 0 ? toppings : DEFAULT_SCAN_TOPPINGS,
+    toppings,
   });
 }

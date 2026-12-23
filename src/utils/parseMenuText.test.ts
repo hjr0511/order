@@ -51,4 +51,13 @@ describe('parseMenuText', () => {
 `);
     assert.equal(menu.items[0].allowHot, false);
   });
+
+  it('leaves toppings empty when the menu has no topping list', () => {
+    const menu = parseMenuText(`
+山嵐茶飲
+經典原茶
+山嵐春烏龍 35/40
+`);
+    assert.deepEqual(menu.toppings, []);
+  });
 });
