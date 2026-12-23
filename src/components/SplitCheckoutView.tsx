@@ -24,6 +24,7 @@ import type {
 import {
   buildLineShareUrl,
   buildLineSplitMessage,
+  buildShopOrderText,
   formatCustomization,
   type GroupBillSummary,
   type PersonBill,
@@ -75,7 +76,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
   onUpdatePersonPayment,
   onOpenGroupModal,
 }) => {
-  const [subTab, setSubTab] = useState<'split' | 'shop_sheet'>('split');
+  const [subTab, setSubTab] = useState<'split' | 'shop_sheet'>('shop_sheet');
   const [showSettings, setShowSettings] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [checkedShopLines, setCheckedShopLines] = useState<Record<string, boolean>>({});
@@ -129,6 +130,9 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
     ? `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(activeRoom.roomCode)}`
     : '';
 
+  const shopMessage = buildShopOrderText({ shopName, summary });
+  const shopShareHref = buildLineShareUrl(shopMessage);
+
   const lineMessage = buildLineSplitMessage({
     title: roomTitle,
     shopName,
@@ -168,14 +172,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
   };
 
   const handleCopyShopSheet = () => {
-    const lines = [
-      `【${shopName}】訂購總表（共 ${summary.totalCups} 杯｜總計 NT$${summary.grandTotal}）`,
-      ...summary.consolidatedLines.map(
-        (line, i) =>
-          `${i + 1}. ${line.drinkName} (${formatCustomization(line)})${line.note ? ` [${line.note}]` : ''} × ${line.totalQty} 杯`,
-      ),
-    ];
-    copyText(lines.join('\n'), 'shop_sheet');
+    copyText(shopMessage, 'shop_sheet');
   };
 
   const paidPercent =
@@ -381,37 +378,79 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
         )}
 
         {/* Primary LINE Actions */}
-        <div className="mt-5 pt-5 border-t border-[#EEECE7] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <a
-            href={lineShareHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`min-h-[48px] px-5 rounded-xl bg-[#06C755] text-white text-sm font-semibold hover:bg-[#05B34C] transition-colors flex items-center justify-center gap-2 ${
-              summary.totalCups === 0 ? 'pointer-events-none opacity-50' : ''
-            }`}
-          >
-            <MessageCircle className="w-4 h-4 shrink-0" />
-            <span>透過 LINE 傳送分帳明細</span>
-          </a>
+        <div className="mt-5 pt-5 border-t border-[#EEECE7] space-y-3">
+          <div>
+            <p className="text-xs font-semibold text-[#1A1D1B] mb-2">傳給店家的訂購文字</p>
+            <pre className="whitespace-pre-wrap break-words rounded-2xl bg-[#F8F7F4] border border-[#EEECE7] px-4 py-3 text-sm leading-6 text-[#1A1D1B] font-sans">
+              {summary.totalCups === 0
+                ? '點完飲料後，這裡會列出要傳給店家的品項、冰塊、甜度、杯數與金額。'
+                : shopMessage}
+            </pre>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <a
+              href={shopShareHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`min-h-[48px] px-5 rounded-xl bg-[#06C755] text-white text-sm font-semibold hover:bg-[#05B34C] transition-colors flex items-center justify-center gap-2 ${
+                summary.totalCups === 0 ? 'pointer-events-none opacity-50' : ''
+              }`}
+            >
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              <span>透過 LINE 傳給店家</span>
+            </a>
 
-          <button
-            type="button"
-            disabled={summary.totalCups === 0}
-            onClick={() => copyText(lineMessage, 'line_msg')}
-            className="min-h-[48px] px-5 rounded-xl border border-[#D8D5CE] bg-[#FAF9F6] text-[#1A1D1B] text-sm font-semibold hover:bg-[#F1EFEA] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            {copiedId === 'line_msg' ? (
-              <>
-                <Check className="w-4 h-4 text-[#1D6B4A]" />
-                <span>已複製 LINE 分帳文字</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-4 h-4" />
-                <span>複製 LINE 分帳訊息</span>
-              </>
-            )}
-          </button>
+            <button
+              type="button"
+              disabled={summary.totalCups === 0}
+              onClick={() => copyText(shopMessage, 'shop_copy')}
+              className="min-h-[48px] px-5 rounded-xl border border-[#D8D5CE] bg-[#FAF9F6] text-[#1A1D1B] text-sm font-semibold hover:bg-[#F1EFEA] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              {copiedId === 'shop_copy' ? (
+                <>
+                  <Check className="w-4 h-4 text-[#1D6B4A]" />
+                  <span>已複製店家訂購文字</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4" />
+                  <span>複製店家訂購文字</span>
+                </>
+              )}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <a
+              href={lineShareHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`min-h-[44px] px-5 rounded-xl border border-[#06C755] text-[#06C755] text-sm font-semibold hover:bg-[#06C755]/8 transition-colors flex items-center justify-center gap-2 ${
+                summary.totalCups === 0 ? 'pointer-events-none opacity-50' : ''
+              }`}
+            >
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              <span>透過 LINE 傳送分帳明細</span>
+            </a>
+
+            <button
+              type="button"
+              disabled={summary.totalCups === 0}
+              onClick={() => copyText(lineMessage, 'line_msg')}
+              className="min-h-[44px] px-5 rounded-xl border border-[#D8D5CE] bg-white text-[#1A1D1B] text-sm font-semibold hover:bg-[#F1EFEA] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              {copiedId === 'line_msg' ? (
+                <>
+                  <Check className="w-4 h-4 text-[#1D6B4A]" />
+                  <span>已複製 LINE 分帳文字</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4" />
+                  <span>複製 LINE 分帳訊息</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </section>
 
@@ -460,7 +499,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
             目前購物車還沒有飲料
           </p>
           <p className="text-sm text-[#5F6761] mt-1">
-            先從菜單挑選幾杯飲料加入購物車，這裡就會自動幫每個人算好金額與 LINE 分帳明細。
+            先從菜單挑選幾杯飲料加入購物車，這裡就會整理給店家的訂購文字，並幫每個人算好金額。
           </p>
         </div>
       ) : subTab === 'split' ? (
@@ -618,6 +657,15 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
                   <span className="font-num">{shopPhone}</span>
                 </a>
               )}
+              <a
+                href={shopShareHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[42px] px-3.5 rounded-xl bg-[#06C755] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#05B34C]"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>傳給店家</span>
+              </a>
               <button
                 type="button"
                 onClick={handleCopyShopSheet}
@@ -669,8 +717,11 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
                       <span className="text-sm font-bold text-[#1A1D1B]">
                         {line.drinkName}
                       </span>
-                      <span className="font-num text-base font-bold text-[#1D6B4A] shrink-0">
+                      <span className="font-num text-base font-bold text-[#1D6B4A] shrink-0 text-right">
                         × {line.totalQty} 杯
+                        <span className="block text-xs font-semibold text-[#1A1D1B] mt-0.5">
+                          每杯 ${line.unitPrice} · 合計 ${line.subtotal}
+                        </span>
                       </span>
                     </div>
                     <p className="text-xs text-[#5F6761] mt-0.5">

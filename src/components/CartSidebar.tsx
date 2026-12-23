@@ -178,7 +178,7 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({
           onClick={onGoToSplit}
           className="w-full min-h-[48px] px-5 rounded-xl bg-[#1D6B4A] text-white text-sm font-semibold hover:bg-[#16553A] active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
         >
-          <span>前往每人分帳 &amp; LINE 結帳</span>
+          <span>整理訂購文字與分帳</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>

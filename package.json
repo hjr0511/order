@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/parseMenuText.test.ts src/utils/normalizeMenuData.test.ts src/utils/clipboardImage.test.ts src/utils/menuSizes.test.ts src/utils/menuOptions.test.ts"
+    "test": "tsx --test src/utils/parseMenuText.test.ts src/utils/normalizeMenuData.test.ts src/utils/clipboardImage.test.ts src/utils/menuSizes.test.ts src/utils/menuOptions.test.ts src/utils/splitBilling.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
