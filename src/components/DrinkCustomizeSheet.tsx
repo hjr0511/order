@@ -1,20 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Minus, Plus, X } from 'lucide-react';
 import {
-  HOT_OPTIONS,
-  ICE_OPTIONS,
   SCHEMA_LIMITS,
-  SUGAR_OPTIONS,
   type DrinkOrder,
   type DrinkSize,
   type MenuItem,
   type ToppingOption,
 } from '../types';
 import { getDrinkThumbnail } from '../data/presetMenus';
+import { defaultIceChoice, defaultSugarChoice, menuIceChoices, menuSugarChoices } from '../utils/menuOptions';
+import { defaultItemSize, itemPriceForSize, itemSizes, sizeChoiceLabel } from '../utils/menuSizes';
 
 interface DrinkCustomizeSheetProps {
   item: MenuItem;
   toppings: ToppingOption[];
+  sugarOptions?: string[];
+  iceOptions?: string[];
   defaultOrdererName: string;
   quickOrdererNames: string[];
   onClose: () => void;
@@ -24,14 +25,19 @@ interface DrinkCustomizeSheetProps {
 export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
   item,
   toppings,
+  sugarOptions,
+  iceOptions,
   defaultOrdererName,
   quickOrdererNames,
   onClose,
   onConfirm,
 }) => {
-  const [size, setSize] = useState<DrinkSize>('M');
-  const [ice, setIce] = useState<string>('微冰');
-  const [sugar, setSugar] = useState<string>('微糖');
+  const availableSizes = itemSizes(item);
+  const sugarChoices = useMemo(() => menuSugarChoices({ sugarOptions }), [sugarOptions]);
+  const iceChoices = useMemo(() => menuIceChoices({ iceOptions }, item.allowHot), [iceOptions, item.allowHot]);
+  const [size, setSize] = useState<DrinkSize>(() => defaultItemSize(item));
+  const [ice, setIce] = useState<string>(() => defaultIceChoice(iceChoices));
+  const [sugar, setSugar] = useState<string>(() => defaultSugarChoice(sugarChoices));
   const [selectedToppings, setSelectedToppings] = useState<string[]>([]);
   const [quantity, setQuantity] = useState<number>(1);
   const [orderedByName, setOrderedByName] = useState<string>(defaultOrdererName);
@@ -46,11 +52,13 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const iceChoices = useMemo(() => {
-    return item.allowHot ? [...ICE_OPTIONS, ...HOT_OPTIONS] : [...ICE_OPTIONS];
-  }, [item.allowHot]);
+  const basePrice = itemPriceForSize(item, size);
 
-  const basePrice = size === 'L' ? item.priceL : item.priceM;
+  useEffect(() => {
+    setSize(defaultItemSize(item));
+    setIce(defaultIceChoice(iceChoices));
+    setSugar(defaultSugarChoice(sugarChoices));
+  }, [item, iceChoices, sugarChoices]);
 
   const toppingsPrice = useMemo(() => {
     return selectedToppings.reduce((sum, name) => {
@@ -157,31 +165,22 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
               <span className="text-sm font-semibold text-[#1A1D1B]">杯型尺寸</span>
               <span className="text-xs text-[#5F6761]">必選</span>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setSize('M')}
-                className={`min-h-[46px] px-4 py-2.5 rounded-xl border text-sm font-medium flex items-center justify-between transition-all ${
-                  size === 'M'
-                    ? 'border-[#1D6B4A] bg-[#1D6B4A]/8 text-[#1D6B4A]'
-                    : 'border-[#E7E5E0] bg-white text-[#1A1D1B] hover:border-[#CFCBC2]'
-                }`}
-              >
-                <span>中杯 M</span>
-                <span className="font-num text-xs">NT${item.priceM}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSize('L')}
-                className={`min-h-[46px] px-4 py-2.5 rounded-xl border text-sm font-medium flex items-center justify-between transition-all ${
-                  size === 'L'
-                    ? 'border-[#1D6B4A] bg-[#1D6B4A]/8 text-[#1D6B4A]'
-                    : 'border-[#E7E5E0] bg-white text-[#1A1D1B] hover:border-[#CFCBC2]'
-                }`}
-              >
-                <span>大杯 L</span>
-                <span className="font-num text-xs">NT${item.priceL}</span>
-              </button>
+            <div className={`grid gap-2.5 ${availableSizes.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+              {availableSizes.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setSize(option)}
+                  className={`min-h-[46px] px-4 py-2.5 rounded-xl border text-sm font-medium flex items-center justify-between transition-all ${
+                    size === option
+                      ? 'border-[#1D6B4A] bg-[#1D6B4A]/8 text-[#1D6B4A]'
+                      : 'border-[#E7E5E0] bg-white text-[#1A1D1B] hover:border-[#CFCBC2]'
+                  }`}
+                >
+                  <span>{sizeChoiceLabel(option)}</span>
+                  <span className="font-num text-xs">NT${itemPriceForSize(item, option)}</span>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -190,7 +189,7 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
             <div className="flex items-baseline justify-between mb-2.5">
               <span className="text-sm font-semibold text-[#1A1D1B]">冰塊溫度</span>
               <span className="text-xs text-[#5F6761]">
-                {item.allowHot ? '可做溫熱飲' : '限冷飲'}
+                {item.allowHot ? '可做熱飲' : '限冷飲'}
               </span>
             </div>
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -221,7 +220,7 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
               <span className="text-xs text-[#5F6761]">必選</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {SUGAR_OPTIONS.map((opt) => {
+              {sugarChoices.map((opt) => {
                 const active = sugar === opt;
                 return (
                   <button

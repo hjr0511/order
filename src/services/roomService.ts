@@ -190,6 +190,9 @@ export async function createGroupRoom(params: {
       category: clampStr(item.category, SCHEMA_LIMITS.CATEGORY_MAX, safeCategories[0] || '原茶'),
       priceM: Math.max(0, Math.min(2000, Math.round(item.priceM))),
       priceL: Math.max(0, Math.min(2000, Math.round(item.priceL))),
+      ...(item.sizes?.some((size) => size === 'M' || size === 'L')
+        ? { sizes: item.sizes.filter((size) => size === 'M' || size === 'L') }
+        : {}),
       description: clampStr(item.description, 60),
       allowHot: Boolean(item.allowHot),
       popular: Boolean(item.popular),
@@ -198,6 +201,8 @@ export async function createGroupRoom(params: {
       name: clampStr(t.name, 24),
       price: Math.max(0, Math.min(200, Math.round(t.price))),
     }));
+    const safeSugarOptions = (params.menu.sugarOptions || []).map((option) => clampStr(option, 12)).filter(Boolean).slice(0, 12);
+    const safeIceOptions = (params.menu.iceOptions || []).map((option) => clampStr(option, 12)).filter(Boolean).slice(0, 12);
 
     const menuRef = doc(db, 'rooms', roomId, 'menus', 'current');
     batch.set(menuRef, {
@@ -207,6 +212,8 @@ export async function createGroupRoom(params: {
       categories: safeCategories.length > 0 ? safeCategories : ['招牌飲品'],
       items: safeItems,
       toppings: safeToppings,
+      ...(safeSugarOptions.length > 0 ? { sugarOptions: safeSugarOptions } : {}),
+      ...(safeIceOptions.length > 0 ? { iceOptions: safeIceOptions } : {}),
       updatedBy: params.uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -309,6 +316,9 @@ export async function updateRoomMenu(
       category: clampStr(item.category, SCHEMA_LIMITS.CATEGORY_MAX, safeCategories[0] || '原茶'),
       priceM: Math.max(0, Math.min(2000, Math.round(item.priceM))),
       priceL: Math.max(0, Math.min(2000, Math.round(item.priceL))),
+      ...(item.sizes?.some((size) => size === 'M' || size === 'L')
+        ? { sizes: item.sizes.filter((size) => size === 'M' || size === 'L') }
+        : {}),
       description: clampStr(item.description, 60),
       allowHot: Boolean(item.allowHot),
       popular: Boolean(item.popular),
@@ -317,6 +327,8 @@ export async function updateRoomMenu(
       name: clampStr(t.name, 24),
       price: Math.max(0, Math.min(200, Math.round(t.price))),
     }));
+    const safeSugarOptions = (menu.sugarOptions || []).map((option) => clampStr(option, 12)).filter(Boolean).slice(0, 12);
+    const safeIceOptions = (menu.iceOptions || []).map((option) => clampStr(option, 12)).filter(Boolean).slice(0, 12);
 
     const batch = writeBatch(db);
     batch.update(doc(db, 'rooms', roomId, 'menus', 'current'), {
@@ -324,6 +336,8 @@ export async function updateRoomMenu(
       categories: safeCategories.length > 0 ? safeCategories : ['招牌飲品'],
       items: safeItems,
       toppings: safeToppings,
+      sugarOptions: safeSugarOptions,
+      iceOptions: safeIceOptions,
       updatedBy: uid,
       updatedAt: serverTimestamp(),
     });

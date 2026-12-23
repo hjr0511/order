@@ -17,6 +17,7 @@ export interface MenuItem {
   category: string;
   priceM: number;
   priceL: number;
+  sizes?: DrinkSize[];
   description: string;
   allowHot: boolean;
   popular: boolean;
@@ -29,6 +30,8 @@ export interface MenuData {
   categories: string[];
   items: MenuItem[];
   toppings: ToppingOption[];
+  sugarOptions?: string[];
+  iceOptions?: string[];
 }
 
 export interface UserProfile {

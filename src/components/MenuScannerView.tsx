@@ -12,6 +12,7 @@ import {
 import type { MenuData, MenuItem } from '../types';
 import { scanMenuImage } from '../services/clientMenuScan';
 import { imageFileFromClipboard } from '../utils/clipboardImage';
+import { formatItemPrice, itemSizes } from '../utils/menuSizes';
 
 interface MenuScannerViewProps {
   currentMenu: MenuData;
@@ -346,6 +347,23 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
             </div>
           </div>
 
+          {(draftMenu.sugarOptions?.length || draftMenu.iceOptions?.length) ? (
+            <div className="p-4 rounded-2xl bg-[#F8F7F4] border border-[#EEECE7] space-y-2">
+              {draftMenu.sugarOptions && draftMenu.sugarOptions.length > 0 && (
+                <p className="text-xs text-[#1A1D1B]">
+                  <span className="font-semibold">甜度 </span>
+                  {draftMenu.sugarOptions.join('、')}
+                </p>
+              )}
+              {draftMenu.iceOptions && draftMenu.iceOptions.length > 0 && (
+                <p className="text-xs text-[#1A1D1B]">
+                  <span className="font-semibold">冰量 </span>
+                  {draftMenu.iceOptions.join('、')}
+                </p>
+              )}
+            </div>
+          ) : null}
+
           {/* Quick Manual Add Row */}
           <div className="p-4 rounded-2xl bg-[#F8F7F4] border border-[#EEECE7]">
             <p className="text-xs font-semibold text-[#1A1D1B] mb-3">
@@ -410,35 +428,39 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
                   <div className="text-xs text-[#5F6761] mt-0.5">
                     {item.category}
                     {item.allowHot ? ' · 可熱飲' : ' · 限冷飲'}
+                    {' · '}
+                    {formatItemPrice(item)}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <label className="flex items-center gap-1 text-xs text-[#5F6761]">
-                    <span>M</span>
-                    <input
-                      type="number"
-                      value={item.priceM}
-                      onChange={(e) =>
-                        handleUpdateDraftItem(idx, {
-                          priceM: Math.max(0, Number(e.target.value) || 0),
-                        })
-                      }
-                      className="w-16 min-h-[38px] px-2 rounded-lg border border-[#E7E5E0] font-num text-sm text-right text-[#1A1D1B]"
-                    />
-                  </label>
-                  <label className="flex items-center gap-1 text-xs text-[#5F6761]">
-                    <span>L</span>
-                    <input
-                      type="number"
-                      value={item.priceL}
-                      onChange={(e) =>
-                        handleUpdateDraftItem(idx, {
-                          priceL: Math.max(0, Number(e.target.value) || 0),
-                        })
-                      }
-                      className="w-16 min-h-[38px] px-2 rounded-lg border border-[#E7E5E0] font-num text-sm text-right text-[#1A1D1B]"
-                    />
-                  </label>
+                  {itemSizes(item).includes('M') && (
+                    <label className="flex items-center gap-1 text-xs text-[#5F6761]">
+                      <span>M</span>
+                      <input
+                        type="number"
+                        value={item.priceM}
+                        onChange={(e) => {
+                          const priceM = Math.max(0, Number(e.target.value) || 0);
+                          handleUpdateDraftItem(idx, itemSizes(item).includes('L') ? { priceM } : { priceM, priceL: priceM });
+                        }}
+                        className="w-16 min-h-[38px] px-2 rounded-lg border border-[#E7E5E0] font-num text-sm text-right text-[#1A1D1B]"
+                      />
+                    </label>
+                  )}
+                  {itemSizes(item).includes('L') && (
+                    <label className="flex items-center gap-1 text-xs text-[#5F6761]">
+                      <span>L</span>
+                      <input
+                        type="number"
+                        value={item.priceL}
+                        onChange={(e) => {
+                          const priceL = Math.max(0, Number(e.target.value) || 0);
+                          handleUpdateDraftItem(idx, itemSizes(item).includes('M') ? { priceL } : { priceM: priceL, priceL });
+                        }}
+                        className="w-16 min-h-[38px] px-2 rounded-lg border border-[#E7E5E0] font-num text-sm text-right text-[#1A1D1B]"
+                      />
+                    </label>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleRemoveDraftItem(idx)}

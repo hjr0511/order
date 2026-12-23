@@ -52,6 +52,47 @@ describe('parseMenuText', () => {
     assert.equal(menu.items[0].allowHot, false);
   });
 
+  it('keeps large-only and medium-only prices on the marked cup size', () => {
+    const menu = parseMenuText(`
+喫茶小舖
+無咖啡因 L
+黃金美穀 45
+季節限定 M
+黑糖薑茶 45
+香醇奶茶 M L
+阿君珍珠奶茶 50:65
+珍珠奶茶 55
+`);
+
+    const largeOnly = menu.items.find((item) => item.name === '黃金美穀');
+    const mediumOnly = menu.items.find((item) => item.name === '黑糖薑茶');
+    const dual = menu.items.find((item) => item.name === '阿君珍珠奶茶');
+    const samePrice = menu.items.find((item) => item.name === '珍珠奶茶');
+
+    assert.deepEqual(largeOnly?.sizes, ['L']);
+    assert.equal(largeOnly?.priceL, 45);
+    assert.deepEqual(mediumOnly?.sizes, ['M']);
+    assert.equal(mediumOnly?.priceM, 45);
+    assert.deepEqual(dual?.sizes, ['M', 'L']);
+    assert.equal(dual?.priceM, 50);
+    assert.equal(dual?.priceL, 65);
+    assert.deepEqual(samePrice?.sizes, ['M', 'L']);
+    assert.equal(samePrice?.priceM, 55);
+    assert.equal(samePrice?.priceL, 55);
+  });
+
+  it('keeps the sweetness and ice labels printed on the menu', () => {
+    const menu = parseMenuText(`
+喫茶小舖
+無咖啡因 L
+黃金美穀 45
+甜度 全糖 七分 五分 三分 無糖
+冰量 正常 少冰 微冰 去冰
+`);
+    assert.deepEqual(menu.sugarOptions, ['全糖', '七分', '五分', '三分', '無糖']);
+    assert.deepEqual(menu.iceOptions, ['正常', '少冰', '微冰', '去冰']);
+  });
+
   it('leaves toppings empty when the menu has no topping list', () => {
     const menu = parseMenuText(`
 山嵐茶飲
