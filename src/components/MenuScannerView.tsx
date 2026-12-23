@@ -9,10 +9,11 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import type { MenuData, MenuItem } from '../types';
+import type { MenuData, MenuItem, MenuKind } from '../types';
 import { scanMenuImage } from '../services/clientMenuScan';
 import { imageFileFromClipboard } from '../utils/clipboardImage';
 import { formatItemPrice, itemSizes } from '../utils/menuSizes';
+import { applyMenuKind, itemKindOf, menuKindOf } from '../utils/menuKind';
 
 interface MenuScannerViewProps {
   currentMenu: MenuData;
@@ -80,7 +81,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [scanMessage, setScanMessage] = useState('正在辨識所有飲料品項與中大杯價格...');
+  const [scanMessage, setScanMessage] = useState('正在辨識所有品項與價格...');
   const [error, setError] = useState<string | null>(null);
   const [draftMenu, setDraftMenu] = useState<MenuData | null>(null);
   const [applying, setApplying] = useState(false);
@@ -94,7 +95,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
     setError(null);
     setScanning(true);
     setDraftMenu(null);
-    setScanMessage('正在辨識所有飲料品項與中大杯價格...');
+    setScanMessage('正在辨識所有品項與價格...');
 
     try {
       const { base64, mimeType, previewUrl: url } = await compressImageToBase64(file);
@@ -108,7 +109,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
       });
 
       setDraftMenu(data);
-      setNewItemCategory((data.categories && data.categories[0]) || '招牌飲品');
+      setNewItemCategory((data.categories && data.categories[0]) || (data.menuKind === 'meal' ? '餐點' : '招牌飲品'));
     } catch (err) {
       setError(err instanceof Error ? err.message : '無法解析菜單，請稍後再試。');
     } finally {
@@ -171,8 +172,10 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
           priceM: pM,
           priceL: pL,
           description: '',
-          allowHot: true,
+          allowHot: menuKindOf(draftMenu) !== 'meal',
           popular: false,
+          kind: menuKindOf(draftMenu),
+          ...(menuKindOf(draftMenu) === 'meal' ? { priceL: pM } : {}),
         },
         ...draftMenu.items,
       ],
@@ -222,10 +225,10 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
             AI 菜單光學辨識
           </p>
           <h2 className="text-2xl font-bold text-[#1A1D1B] tracking-tight text-balance">
-            拍下飲料菜單，秒速轉成揪團點單
+            拍下飲料或餐點菜單，秒速轉成揪團點單
           </h2>
           <p className="text-sm text-[#5F6761] mt-2 leading-relaxed">
-            直接拍攝紙本菜單、上傳價目表截圖，或在電腦用 Win+Shift+S 截圖後按 Ctrl+V，系統將自動辨識店名、分類、中大杯價格與加料清單，辨識後可直接套用給全團朋友點選。
+            直接拍攝紙本菜單、上傳價目表截圖，或在電腦用 Win+Shift+S 截圖後按 Ctrl+V。系統會辨識店名、分類與價格；辨識後可手動切換飲料或餐點，再套用給全團朋友點選。
           </p>
         </div>
 
@@ -278,7 +281,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
                 <span>{scanMessage}</span>
               </div>
               <p className="text-xs text-[#5F6761] mt-1.5">
-                系統會用 AI 解析分類、飲品名稱、M/L 價格與加料表。若 AI 暫時不可用，會改用本機文字辨識。
+                系統會用 AI 解析分類、品項名稱與價格。若 AI 暫時不可用，會改用本機文字辨識。辨識後可手動切換飲料或餐點。
               </p>
             </div>
           </div>
@@ -299,7 +302,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#EEECE7]">
             <div>
               <p className="text-xs text-[#1D6B4A] font-medium mb-1">
-                辨識完成 · 共擷取 {draftMenu.items.length} 款飲品
+                辨識完成 · 共擷取 {draftMenu.items.length} 款品項
               </p>
               <h3 className="text-xl font-bold text-[#1A1D1B]">
                 確認並微調菜單品項
@@ -347,7 +350,36 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
             </div>
           </div>
 
-          {(draftMenu.sugarOptions?.length || draftMenu.iceOptions?.length) ? (
+          <div>
+            <p className="block text-xs font-medium text-[#5F6761] mb-1.5">這張菜單是</p>
+            <div className="inline-flex p-1 bg-[#EEECE7] rounded-xl">
+              {([
+                ['drink', '飲料'],
+                ['meal', '餐點'],
+              ] as Array<[MenuKind, string]>).map(([kind, label]) => {
+                const active = menuKindOf(draftMenu) === kind;
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    onClick={() => setDraftMenu(applyMenuKind(draftMenu, kind, false))}
+                    className={`min-h-[40px] px-4 rounded-lg text-sm font-semibold transition-colors ${
+                      active ? 'bg-white text-[#1A1D1B] shadow-xs' : 'text-[#5F6761] hover:text-[#1A1D1B]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-[#5F6761] mt-1.5">
+              {menuKindOf(draftMenu) === 'meal'
+                ? '餐點只選數量、加點與備註，不會要求杯型、冰塊或甜度。'
+                : '飲料可選杯型、冰塊、甜度與加料。'}
+            </p>
+          </div>
+
+          {menuKindOf(draftMenu) === 'drink' && (draftMenu.sugarOptions?.length || draftMenu.iceOptions?.length) ? (
             <div className="p-4 rounded-2xl bg-[#F8F7F4] border border-[#EEECE7] space-y-2">
               {draftMenu.sugarOptions && draftMenu.sugarOptions.length > 0 && (
                 <p className="text-xs text-[#1A1D1B]">
@@ -374,7 +406,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
                 type="text"
                 value={newItemName}
                 onChange={(e) => setNewItemName(e.target.value)}
-                placeholder="飲品名稱"
+                placeholder="品項名稱"
                 className="col-span-2 sm:col-span-4 min-h-[44px] px-3 rounded-xl border border-[#E7E5E0] bg-white text-sm"
               />
               <input
@@ -388,9 +420,10 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
                 type="number"
                 value={newItemPriceM}
                 onChange={(e) => setNewItemPriceM(e.target.value)}
-                placeholder="中杯價"
+                placeholder={menuKindOf(draftMenu) === 'meal' ? '價格' : '中杯價'}
                 className="col-span-1 sm:col-span-2 min-h-[44px] px-3 rounded-xl border border-[#E7E5E0] bg-white text-sm font-num"
               />
+              {menuKindOf(draftMenu) !== 'meal' && (
               <input
                 type="number"
                 value={newItemPriceL}
@@ -398,6 +431,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
                 placeholder="大杯價"
                 className="col-span-1 sm:col-span-2 min-h-[44px] px-3 rounded-xl border border-[#E7E5E0] bg-white text-sm font-num"
               />
+              )}
               <button
                 type="button"
                 onClick={handleAddManualItem}
@@ -427,13 +461,26 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
                   />
                   <div className="text-xs text-[#5F6761] mt-0.5">
                     {item.category}
-                    {item.allowHot ? ' · 可熱飲' : ' · 限冷飲'}
+                    {itemKindOf(draftMenu, item) === 'meal' ? '' : item.allowHot ? ' · 可熱飲' : ' · 限冷飲'}
                     {' · '}
-                    {formatItemPrice(item)}
+                    {formatItemPrice({ ...item, kind: itemKindOf(draftMenu, item) })}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {itemSizes(item).includes('M') && (
+                  {itemKindOf(draftMenu, item) === 'meal' ? (
+                    <label className="flex items-center gap-1 text-xs text-[#5F6761]">
+                      <span>價格</span>
+                      <input
+                        type="number"
+                        value={item.priceM}
+                        onChange={(e) => {
+                          const price = Math.max(0, Number(e.target.value) || 0);
+                          handleUpdateDraftItem(idx, { priceM: price, priceL: price });
+                        }}
+                        className="w-16 min-h-[38px] px-2 rounded-lg border border-[#E7E5E0] font-num text-sm text-right text-[#1A1D1B]"
+                      />
+                    </label>
+                  ) : itemSizes(item).includes('M') && (
                     <label className="flex items-center gap-1 text-xs text-[#5F6761]">
                       <span>M</span>
                       <input
@@ -447,7 +494,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
                       />
                     </label>
                   )}
-                  {itemSizes(item).includes('L') && (
+                  {itemKindOf(draftMenu, item) !== 'meal' && itemSizes(item).includes('L') && (
                     <label className="flex items-center gap-1 text-xs text-[#5F6761]">
                       <span>L</span>
                       <input

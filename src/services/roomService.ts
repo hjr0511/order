@@ -29,6 +29,27 @@ function clampStr(value: string | undefined | null, max: number, fallback = ''):
   return s.length > max ? s.slice(0, max) : s;
 }
 
+function safeMenuItems(items: MenuData['items'], fallbackCategory: string) {
+  return items.slice(0, SCHEMA_LIMITS.MAX_MENU_ITEMS).map((item, idx) => ({
+    id: clampStr(item.id || `item_${idx}`, 64, `item_${idx}`),
+    name: clampStr(item.name, SCHEMA_LIMITS.DRINK_NAME_MAX, '精選品項'),
+    category: clampStr(item.category, SCHEMA_LIMITS.CATEGORY_MAX, fallbackCategory),
+    priceM: Math.max(0, Math.min(2000, Math.round(item.priceM))),
+    priceL: Math.max(0, Math.min(2000, Math.round(item.priceL))),
+    ...(item.sizes?.some((size) => size === 'M' || size === 'L')
+      ? { sizes: item.sizes.filter((size) => size === 'M' || size === 'L') }
+      : {}),
+    description: clampStr(item.description, 60),
+    allowHot: Boolean(item.allowHot),
+    popular: Boolean(item.popular),
+    ...(item.kind === 'meal' || item.kind === 'drink' ? { kind: item.kind } : {}),
+  }));
+}
+
+function safeMenuKind(menu: MenuData): 'drink' | 'meal' {
+  return menu.menuKind === 'meal' ? 'meal' : 'drink';
+}
+
 export function generateRoomCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
@@ -184,19 +205,7 @@ export async function createGroupRoom(params: {
       .map((c) => clampStr(c, SCHEMA_LIMITS.CATEGORY_MAX))
       .filter(Boolean)
       .slice(0, SCHEMA_LIMITS.MAX_CATEGORIES);
-    const safeItems = params.menu.items.slice(0, SCHEMA_LIMITS.MAX_MENU_ITEMS).map((item, idx) => ({
-      id: clampStr(item.id || `item_${idx}`, 64, `item_${idx}`),
-      name: clampStr(item.name, SCHEMA_LIMITS.DRINK_NAME_MAX, '精選茶飲'),
-      category: clampStr(item.category, SCHEMA_LIMITS.CATEGORY_MAX, safeCategories[0] || '原茶'),
-      priceM: Math.max(0, Math.min(2000, Math.round(item.priceM))),
-      priceL: Math.max(0, Math.min(2000, Math.round(item.priceL))),
-      ...(item.sizes?.some((size) => size === 'M' || size === 'L')
-        ? { sizes: item.sizes.filter((size) => size === 'M' || size === 'L') }
-        : {}),
-      description: clampStr(item.description, 60),
-      allowHot: Boolean(item.allowHot),
-      popular: Boolean(item.popular),
-    }));
+    const safeItems = safeMenuItems(params.menu.items, safeCategories[0] || '原茶');
     const safeToppings = params.menu.toppings.slice(0, SCHEMA_LIMITS.MAX_TOPPINGS).map((t) => ({
       name: clampStr(t.name, 24),
       price: Math.max(0, Math.min(200, Math.round(t.price))),
@@ -212,6 +221,7 @@ export async function createGroupRoom(params: {
       categories: safeCategories.length > 0 ? safeCategories : ['招牌飲品'],
       items: safeItems,
       toppings: safeToppings,
+      menuKind: safeMenuKind(params.menu),
       ...(safeSugarOptions.length > 0 ? { sugarOptions: safeSugarOptions } : {}),
       ...(safeIceOptions.length > 0 ? { iceOptions: safeIceOptions } : {}),
       updatedBy: params.uid,
@@ -310,19 +320,7 @@ export async function updateRoomMenu(
       .map((c) => clampStr(c, SCHEMA_LIMITS.CATEGORY_MAX))
       .filter(Boolean)
       .slice(0, SCHEMA_LIMITS.MAX_CATEGORIES);
-    const safeItems = menu.items.slice(0, SCHEMA_LIMITS.MAX_MENU_ITEMS).map((item, idx) => ({
-      id: clampStr(item.id || `item_${idx}`, 64, `item_${idx}`),
-      name: clampStr(item.name, SCHEMA_LIMITS.DRINK_NAME_MAX, '精選茶飲'),
-      category: clampStr(item.category, SCHEMA_LIMITS.CATEGORY_MAX, safeCategories[0] || '原茶'),
-      priceM: Math.max(0, Math.min(2000, Math.round(item.priceM))),
-      priceL: Math.max(0, Math.min(2000, Math.round(item.priceL))),
-      ...(item.sizes?.some((size) => size === 'M' || size === 'L')
-        ? { sizes: item.sizes.filter((size) => size === 'M' || size === 'L') }
-        : {}),
-      description: clampStr(item.description, 60),
-      allowHot: Boolean(item.allowHot),
-      popular: Boolean(item.popular),
-    }));
+    const safeItems = safeMenuItems(menu.items, safeCategories[0] || '原茶');
     const safeToppings = menu.toppings.slice(0, SCHEMA_LIMITS.MAX_TOPPINGS).map((t) => ({
       name: clampStr(t.name, 24),
       price: Math.max(0, Math.min(200, Math.round(t.price))),
@@ -336,6 +334,7 @@ export async function updateRoomMenu(
       categories: safeCategories.length > 0 ? safeCategories : ['招牌飲品'],
       items: safeItems,
       toppings: safeToppings,
+      menuKind: safeMenuKind(menu),
       sugarOptions: safeSugarOptions,
       iceOptions: safeIceOptions,
       updatedBy: uid,
@@ -422,16 +421,20 @@ export async function addDrinkOrder(
     const toppingsPrice = Math.max(0, Math.min(1000, Math.round(order.toppingsPrice)));
     const unitPrice = basePrice + toppingsPrice;
     const totalPrice = unitPrice * qty;
+    const kind = order.kind === 'meal' ? 'meal' : 'drink';
+    const sugar = kind === 'meal' ? clampStr(order.sugar, 20) : clampStr(order.sugar, 20, '微糖') || '微糖';
+    const ice = kind === 'meal' ? clampStr(order.ice, 20) : clampStr(order.ice, 20, '微冰') || '微冰';
 
     await setDoc(doc(db, 'rooms', roomId, 'orders', orderId), {
       roomId,
       userId: uid,
       orderedByName: clampStr(order.orderedByName, SCHEMA_LIMITS.DISPLAY_NAME_MAX, '朋友') || '朋友',
-      drinkName: clampStr(order.drinkName, SCHEMA_LIMITS.DRINK_NAME_MAX, '飲品') || '飲品',
-      category: clampStr(order.category, SCHEMA_LIMITS.CATEGORY_MAX, '飲品') || '飲品',
+      drinkName: clampStr(order.drinkName, SCHEMA_LIMITS.DRINK_NAME_MAX, '品項') || '品項',
+      category: clampStr(order.category, SCHEMA_LIMITS.CATEGORY_MAX, '品項') || '品項',
       size: order.size,
-      sugar: clampStr(order.sugar, 20, '微糖') || '微糖',
-      ice: clampStr(order.ice, 20, '微冰') || '微冰',
+      sugar,
+      ice,
+      kind,
       toppings: order.toppings.slice(0, SCHEMA_LIMITS.MAX_ORDER_TOPPINGS).map((t) => clampStr(t, 24)).filter(Boolean),
       basePrice,
       toppingsPrice,

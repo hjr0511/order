@@ -47,7 +47,8 @@ export function itemPriceForSize(item: Pick<MenuItem, 'priceM' | 'priceL' | 'siz
   return resolved === 'L' ? item.priceL : item.priceM;
 }
 
-export function formatItemPrice(item: Pick<MenuItem, 'priceM' | 'priceL' | 'sizes'>): string {
+export function formatItemPrice(item: Pick<MenuItem, 'priceM' | 'priceL' | 'sizes' | 'kind'>): string {
+  if (item.kind === 'meal') return `NT$${item.priceM || item.priceL}`;
   const sizes = itemSizes(item);
   if (sizes.length === 1 && sizes[0] === 'M') return `M $${item.priceM}`;
   if (sizes.length === 1 && sizes[0] === 'L') return `L $${item.priceL}`;

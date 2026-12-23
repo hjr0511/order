@@ -79,7 +79,7 @@ function looksLikeNoise(line: string): boolean {
 }
 
 function looksLikeShopName(line: string): boolean {
-  return /店|舖|坊|堂|館|製茶|茶飲|手搖|茶坊|茶所|喫茶/.test(line);
+  return /店|舖|坊|堂|館|製茶|茶飲|手搖|茶坊|茶所|喫茶|便當|餐廳|食堂|小吃/.test(line);
 }
 
 function looksLikeCategory(line: string): boolean {
@@ -207,7 +207,7 @@ export function parseMenuText(ocrText: string): MenuData {
         continue;
       }
 
-      if (priceM < 20 || priceM > 250) continue;
+      if (priceM < 20 || priceM > 800) continue;
 
       if (!categories.includes(currentCategory)) {
         categories.push(currentCategory);
@@ -249,7 +249,7 @@ export function parseMenuText(ocrText: string): MenuData {
   }
 
   return normalizeMenuData({
-    shopName: shopName || '掃描手搖茶單',
+    shopName: shopName || '掃描菜單',
     shopPhone,
     categories: categories.length > 0 ? categories : ['招牌飲品'],
     items,

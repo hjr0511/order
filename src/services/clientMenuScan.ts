@@ -8,7 +8,7 @@ export type ScanProgress = {
 };
 
 const MENU_SCAN_PROMPT =
-  '你是專精台灣手搖飲料菜單辨識的助手。請完整讀取這張菜單圖片，提取店家名稱、電話、分類、所有飲料品項、杯型與價格，以及加料。所有文字一律使用繁體中文，價格必須是新台幣整數。不要遺漏菜單上的品項，也不要捏造不存在的飲料或杯型。請看分類標題或品項旁的 M、L、中杯、大杯標示：若該分類或品項只有大杯，sizes 填 ["L"]，priceL 填菜單價格，priceM 填相同價格；若只有中杯，sizes 填 ["M"]，priceM 填菜單價格，priceL 填相同價格；若同時有中杯與大杯，sizes 填 ["M","L"]。像 50:65、50/65 這種兩個價格，前者是中杯、後者是大杯。若分類標了 M 與 L 但只印一個價格，兩個杯型都提供且同價。若菜單完全沒有杯型標示且只有一個價格，sizes 填 ["M","L"]，兩個價格都填該價格。若菜單沒有加料，toppings 回傳空陣列。sugarOptions 填菜單印出的甜度原文，例如全糖、七分、五分、三分、無糖，不要改寫成正常糖或半糖。iceOptions 填菜單印出的冰量原文，例如正常、少冰、微冰、去冰。菜單沒寫甜度或冰量時，該陣列留空。品項標示可做熱飲時 allowHot 為 true，標示限冰飲或只能做冰的為 false。';
+  '你是辨識台灣菜單的助手。菜單可能是手搖飲料，也可能是便當或一般餐廳。請完整讀取這張菜單圖片，提取店家名稱、電話、分類、所有品項與價格，以及加料或加點。所有文字一律使用繁體中文，價格必須是新台幣整數。不要遺漏菜單上的品項，也不要捏造不存在的品項、杯型、甜度或冰量。menuKind：有中杯、大杯、M、L、甜度或冰量，或明顯是飲料店時填 drink；便當、燴飯、套餐、簡餐或一般餐廳菜色填 meal。飲料品項看杯型標示：只有大杯時 sizes 填 ["L"]，priceL 填菜單價格，priceM 填相同價格；只有中杯時 sizes 填 ["M"]；同時有中杯與大杯時 sizes 填 ["M","L"]。像 50:65、50/65 這種兩個價格，前者是中杯、後者是大杯。飲料菜單完全沒有杯型標示且只有一個價格時，sizes 填 ["M","L"]，兩個價格都填該價格。餐點品項不要填 sizes，priceM 與 priceL 都填該品項價格，allowHot 填 false。便當店若另賣紅茶、奶茶、咖啡，那些品項仍依飲料規則填杯型，不要把整張菜單都當成飲料。若菜單沒有加料或加點，toppings 回傳空陣列，不要自行補常見加料。sugarOptions 與 iceOptions 只填菜單印出的原文；沒寫就留空。飲料標示可做熱飲時 allowHot 為 true，限冰飲為 false。';
 
 async function scanMenuViaApi(
   imageBase64: string,
@@ -37,7 +37,7 @@ async function scanMenuViaApi(
     }
 
     if (!isMenuData(data)) {
-      return { unavailable: false, error: '照片中未偵測到有效的飲料品項，請拉近拍攝菜單文字後再試。' };
+      return { unavailable: false, error: '照片中未偵測到有效的品項，請拉近拍攝菜單文字後再試。' };
     }
 
     return { unavailable: false, menu: normalizeMenuData(data) };
@@ -67,6 +67,7 @@ async function scanMenuViaFirebaseAi(
         properties: {
           shopName: Schema.string(),
           shopPhone: Schema.string(),
+          menuKind: Schema.string(),
           categories: Schema.array({ items: Schema.string() }),
           items: Schema.array({
             items: Schema.object({
@@ -94,7 +95,7 @@ async function scanMenuViaFirebaseAi(
           sugarOptions: Schema.array({ items: Schema.string() }),
           iceOptions: Schema.array({ items: Schema.string() }),
         },
-        optionalProperties: ['shopPhone', 'categories', 'toppings', 'sugarOptions', 'iceOptions'],
+        optionalProperties: ['shopPhone', 'menuKind', 'categories', 'toppings', 'sugarOptions', 'iceOptions'],
       }),
     },
   });
@@ -111,7 +112,7 @@ async function scanMenuViaFirebaseAi(
   const parsed = JSON.parse(rawText) as Partial<MenuData>;
   const menu = normalizeMenuData(parsed);
   if (menu.items.length === 0) {
-    throw new Error('照片中未偵測到有效的飲料品項，請拉近拍攝菜單文字後再試。');
+    throw new Error('照片中未偵測到有效的品項，請拉近拍攝菜單文字後再試。');
   }
   return menu;
 }
@@ -176,7 +177,7 @@ async function scanMenuViaOcr(
       menu = parseMenuText(enhanced.data.text || '');
     }
     if (menu.items.length === 0) {
-      throw new Error('照片中未偵測到有效的飲料品項，請拉近拍攝菜單文字後再試。');
+      throw new Error('照片中未偵測到有效的品項，請拉近拍攝菜單文字後再試。');
     }
     return menu;
   } finally {

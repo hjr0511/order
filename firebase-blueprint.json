@@ -182,6 +182,11 @@
           "type": "array",
           "description": "Ice-level labels printed on the scanned menu (max 12)."
         },
+        "menuKind": {
+          "type": "string",
+          "enum": ["drink", "meal"],
+          "description": "drink for beverage menus, meal for bento and restaurant menus."
+        },
         "updatedBy": {
           "type": "string",
           "minLength": 1,
@@ -283,13 +288,17 @@
         },
         "sugar": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 20
         },
         "ice": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 20
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["drink", "meal"]
         },
         "toppings": {
           "type": "array",

@@ -382,7 +382,7 @@ export const GroupRoomModal: React.FC<GroupRoomModalProps> = ({
                     {currentMenu.items.length === 0
                       ? '目前還沒有菜單。請先掃描菜單，再建立揪團房間。'
                       : `將以目前菜單「${currentMenu.shopName}」（${currentMenu.items.length} 品項）開團${
-                          localOrderCount > 0 ? `，並自動帶入你剛選的 ${localOrderCount} 筆飲品。` : '。'
+                          localOrderCount > 0 ? `，並自動帶入你剛選的 ${localOrderCount} 筆品項。` : '。'
                         }`}
                   </div>
 
@@ -453,7 +453,7 @@ export const GroupRoomModal: React.FC<GroupRoomModalProps> = ({
                         className="w-full min-h-[44px] px-3 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] text-sm focus:outline-none focus:border-[#1D6B4A] focus:bg-white"
                       >
                         <option value="equal_person">按人數均分</option>
-                        <option value="per_cup">按杯數分攤</option>
+                        <option value="per_cup">按份數比例</option>
                       </select>
                     </div>
                   </div>

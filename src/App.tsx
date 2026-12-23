@@ -40,11 +40,13 @@ import type {
   PaymentStatus,
   RoomMember,
   RoomStatus,
+  MenuKind,
   SplitMode,
   UserProfile,
 } from './types';
 import { calculateGroupBill, type PersonBill } from './utils/splitBilling';
 import { formatItemPrice } from './utils/menuSizes';
+import { applyMenuKind, itemKindOf, menuKindOf } from './utils/menuKind';
 import {
   addDrinkOrder,
   createGroupRoom,
@@ -87,7 +89,11 @@ function loadLocalSandbox(): LocalSandboxState {
       if (parsed?.menu && Array.isArray(parsed.menu.items)) {
         const sampleMenu = isBuiltInSampleMenu(parsed.menu);
         return {
-          menu: sampleMenu ? EMPTY_MENU : parsed.menu,
+          menu: sampleMenu
+            ? EMPTY_MENU
+            : parsed.menu.menuKind === 'meal' || parsed.menu.menuKind === 'drink'
+              ? applyMenuKind(parsed.menu, parsed.menu.menuKind)
+              : parsed.menu,
           orders: sampleMenu ? [] : Array.isArray(parsed.orders) ? parsed.orders : [],
           deliveryFee: sampleMenu ? 0 : Number(parsed.deliveryFee || 0),
           discountAmount: sampleMenu ? 0 : Number(parsed.discountAmount || 0),
@@ -244,7 +250,7 @@ export default function App() {
       (snap) => {
         if (!snap.exists()) return;
         const d = snap.data();
-        setRoomMenu({
+        const loadedMenu: MenuData = {
           shopName: d.shopName,
           shopPhone: activeRoom?.shopPhone || '',
           categories: Array.isArray(d.categories) ? d.categories : [],
@@ -252,7 +258,9 @@ export default function App() {
           toppings: Array.isArray(d.toppings) ? d.toppings : [],
           sugarOptions: Array.isArray(d.sugarOptions) ? d.sugarOptions : undefined,
           iceOptions: Array.isArray(d.iceOptions) ? d.iceOptions : undefined,
-        });
+          menuKind: d.menuKind === 'meal' || d.menuKind === 'drink' ? d.menuKind : undefined,
+        };
+        setRoomMenu(loadedMenu.menuKind ? applyMenuKind(loadedMenu, loadedMenu.menuKind) : loadedMenu);
       },
       (err) => handleFirestoreError(err, OperationType.GET, menuPath),
     );
@@ -303,6 +311,7 @@ export default function App() {
               quantity: Number(d.quantity || 1),
               totalPrice: Number(d.totalPrice || 0),
               note: d.note || '',
+              kind: d.kind === 'meal' || d.kind === 'drink' ? d.kind : undefined,
             };
           }),
         );
@@ -400,7 +409,7 @@ export default function App() {
   ) => {
     if (isCloudRoom && activeRoomId && user) {
       if (currentRoomStatus !== 'open') {
-        showToast('此揪團已收單鎖定，無法新增飲品');
+        showToast('此揪團已收單鎖定，無法新增品項');
         return;
       }
       await addDrinkOrder(activeRoomId, user.uid, order);
@@ -457,7 +466,7 @@ export default function App() {
     } else {
       if (localState.orders.length > 0) {
         const confirmed = window.confirm(
-          `套用「${menu.shopName}」會清空目前購物車的 ${localState.orders.length} 筆飲品，並重設外送費與折扣。要繼續嗎？`,
+          `套用「${menu.shopName}」會清空目前購物車的 ${localState.orders.length} 筆品項，並重設外送費與折扣。要繼續嗎？`,
         );
         if (!confirmed) return;
       }
@@ -473,6 +482,23 @@ export default function App() {
     }
     setSelectedCategory('全部');
     setActiveTab('menu');
+  };
+
+  const handleMenuKindChange = async (kind: MenuKind) => {
+    if (menuKindOf(currentMenu) === kind || currentMenu.items.length === 0) return;
+    if (isCloudRoom && (!isHost || currentRoomStatus !== 'open' || !activeRoomId || !user)) return;
+    const nextMenu = applyMenuKind(currentMenu, kind, false);
+    try {
+      if (isCloudRoom && activeRoomId && user) {
+        await updateRoomMenu(activeRoomId, user.uid, nextMenu);
+      } else {
+        setLocalState((prev) => ({ ...prev, menu: nextMenu }));
+      }
+      setCustomizingItem(null);
+      showToast(kind === 'meal' ? '已切換成餐點點餐' : '已切換成飲料點餐');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '切換點餐方式失敗');
+    }
   };
 
   const handleCreateCloudRoom = async (payload: {
@@ -610,7 +636,7 @@ export default function App() {
             onClick={() => setActiveTab('menu')}
             className="text-lg font-bold tracking-tight text-[#1A1D1B] whitespace-nowrap shrink-0"
           >
-            揪茶趣
+            揪單趣
           </button>
 
           {/* Zone 2: Clean Desktop Single-Line Text Navigation Links */}
@@ -724,13 +750,15 @@ export default function App() {
                       <p className="text-xs text-white/80 mb-1">
                         {isCloudRoom
                           ? `揪團中 · ${activeRoom!.roomCode} · 主揪 ${activeRoom!.hostName}${activeRoom!.deadlineText ? ` · ${activeRoom!.deadlineText}` : ''}`
-                          : '目前菜單 · 點選品項即可客製去冰半糖加料'}
+                          : menuKindOf(currentMenu) === 'meal'
+                            ? '目前菜單 · 點選品項即可選擇份數、加點與備註'
+                            : '目前菜單 · 點選品項即可客製去冰半糖加料'}
                       </p>
                       <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-balance">
                         {currentMenu.shopName}
                       </h1>
                       <p className="text-xs sm:text-sm text-white/80 mt-1">
-                        共 {currentMenu.items.length} 款茶飲
+                        共 {currentMenu.items.length} 款品項
                         {currentMenu.shopPhone ? ` · 電話 ${currentMenu.shopPhone}` : ''}
                         {isCloudRoom ? ` · ${roomMembers.length} 位團員同步中` : ''}
                       </p>
@@ -779,13 +807,45 @@ export default function App() {
                 {/* Search & Category Filter Toolbar */}
                 {currentMenu.items.length > 0 && (
                   <div className="space-y-3">
+                    {(!isCloudRoom || isHost) && currentRoomStatus === 'open' && (
+                      <div className="bg-white border border-[#E7E5E0] rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-semibold text-[#1A1D1B]">點餐方式</p>
+                          <p className="text-xs text-[#5F6761] mt-0.5">
+                            {menuKindOf(currentMenu) === 'meal'
+                              ? '餐點只選份數、加點與備註。'
+                              : '飲料可選杯型、冰塊、甜度與加料。'}
+                          </p>
+                        </div>
+                        <div className="inline-flex p-1 bg-[#EEECE7] rounded-xl self-start">
+                          {([
+                            ['drink', '飲料'],
+                            ['meal', '餐點'],
+                          ] as Array<[MenuKind, string]>).map(([kind, label]) => {
+                            const active = menuKindOf(currentMenu) === kind;
+                            return (
+                              <button
+                                key={kind}
+                                type="button"
+                                onClick={() => handleMenuKindChange(kind)}
+                                className={`min-h-[40px] px-4 rounded-lg text-sm font-semibold transition-colors ${
+                                  active ? 'bg-white text-[#1A1D1B] shadow-xs' : 'text-[#5F6761] hover:text-[#1A1D1B]'
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                     <div className="relative">
                       <Search className="w-4 h-4 text-[#8A918C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="search"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder={`搜尋 ${currentMenu.shopName} 的飲品名稱...`}
+                        placeholder={`搜尋 ${currentMenu.shopName} 的品項名稱...`}
                         className="w-full min-h-[46px] pl-10 pr-4 rounded-2xl border border-[#E7E5E0] bg-white text-sm text-[#1A1D1B] placeholder:text-[#8A918C] focus:outline-none focus:border-[#1D6B4A]"
                       />
                     </div>
@@ -832,7 +892,7 @@ export default function App() {
                 ) : filteredItems.length === 0 ? (
                   <div className="bg-white border border-[#E7E5E0] rounded-3xl p-10 text-center">
                     <p className="text-sm font-semibold text-[#1A1D1B]">
-                      找不到符合「{searchQuery}」的飲品
+                      找不到符合「{searchQuery}」的品項
                     </p>
                     <button
                       type="button"
@@ -889,7 +949,7 @@ export default function App() {
                             )}
                             <div className="mt-2 flex items-center justify-between gap-2">
                               <span className="font-num text-sm font-bold text-[#1A1D1B]">
-                                {formatItemPrice(item)}
+                                {formatItemPrice({ ...item, kind: itemKindOf(currentMenu, item) })}
                               </span>
                               <span className="w-8 h-8 rounded-lg bg-[#1D6B4A]/10 text-[#1D6B4A] group-hover:bg-[#1D6B4A] group-hover:text-white flex items-center justify-center transition-colors shrink-0">
                                 <Plus className="w-4 h-4" />
@@ -919,6 +979,7 @@ export default function App() {
               <div className="lg:hidden">
                 <CartSidebar
                   shopName={currentMenu.shopName}
+                  menuKind={currentMenu.menuKind}
                   orders={currentOrders}
                   summary={billSummary}
                   roomStatus={currentRoomStatus}
@@ -937,8 +998,9 @@ export default function App() {
             {activeTab === 'split' && (
               <SplitCheckoutView
                 shopName={currentMenu.shopName}
+                menuKind={currentMenu.menuKind}
                 shopPhone={currentMenu.shopPhone}
-                roomTitle={isCloudRoom ? activeRoom!.title : '點飲料團'}
+                roomTitle={isCloudRoom ? activeRoom!.title : currentMenu.menuKind === 'meal' ? '點餐團' : '點飲料團'}
                 activeRoom={activeRoom}
                 currentUserId={user?.uid ?? null}
                 isHost={isHost}
@@ -959,6 +1021,7 @@ export default function App() {
           <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-22">
             <CartSidebar
               shopName={currentMenu.shopName}
+              menuKind={currentMenu.menuKind}
               orders={currentOrders}
               summary={billSummary}
               roomStatus={currentRoomStatus}
@@ -988,7 +1051,7 @@ export default function App() {
             }`}
           >
             <Coffee className="w-5 h-5" />
-            <span className="text-[11px] font-medium mt-1">點飲料</span>
+            <span className="text-[11px] font-medium mt-1">點餐</span>
           </button>
 
           <button
@@ -1038,6 +1101,7 @@ export default function App() {
         <DrinkCustomizeSheet
           item={customizingItem}
           toppings={currentMenu.toppings}
+          menuKind={currentMenu.menuKind}
           sugarOptions={currentMenu.sugarOptions}
           iceOptions={currentMenu.iceOptions}
           defaultOrdererName={user?.displayName || '我'}
