@@ -106,6 +106,20 @@ HE 全糖 七分 五分 三分 無糖
     assert.deepEqual(menu.iceOptions, ['正常', '少冰', '微冰', '去冰']);
   });
 
+  it('reads a bento menu as meal items with a single price', () => {
+    const menu = parseMenuText(`
+池上便當
+便當
+排骨便當 90
+雞腿便當 100
+`);
+    assert.equal(menu.menuKind, 'meal');
+    assert.equal(menu.items[0].name, '排骨便當');
+    assert.equal(menu.items[0].kind, 'meal');
+    assert.equal(menu.items[0].priceM, 90);
+    assert.equal(menu.items[1].priceM, 100);
+  });
+
   it('leaves toppings empty when the menu has no topping list', () => {
     const menu = parseMenuText(`
 山嵐茶飲

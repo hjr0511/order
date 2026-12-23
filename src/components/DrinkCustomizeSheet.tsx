@@ -5,14 +5,17 @@ import {
   type DrinkOrder,
   type DrinkSize,
   type MenuItem,
+  type MenuKind,
   type ToppingOption,
 } from '../types';
 import { getDrinkThumbnail } from '../data/presetMenus';
+import { itemKindOf, orderUnit } from '../utils/menuKind';
 import { defaultIceChoice, defaultSugarChoice, menuIceChoices, menuSugarChoices } from '../utils/menuOptions';
 import { defaultItemSize, itemPriceForSize, itemSizes, sizeChoiceLabel } from '../utils/menuSizes';
 
 interface DrinkCustomizeSheetProps {
   item: MenuItem;
+  menuKind?: MenuKind;
   toppings: ToppingOption[];
   sugarOptions?: string[];
   iceOptions?: string[];
@@ -24,6 +27,7 @@ interface DrinkCustomizeSheetProps {
 
 export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
   item,
+  menuKind,
   toppings,
   sugarOptions,
   iceOptions,
@@ -32,6 +36,9 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
   onClose,
   onConfirm,
 }) => {
+  const kind = itemKindOf({ menuKind }, item);
+  const isMeal = kind === 'meal';
+  const unit = orderUnit(kind);
   const availableSizes = itemSizes(item);
   const sugarChoices = useMemo(() => menuSugarChoices({ sugarOptions }), [sugarOptions]);
   const iceChoices = useMemo(() => menuIceChoices({ iceOptions }, item.allowHot), [iceOptions, item.allowHot]);
@@ -52,7 +59,7 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const basePrice = itemPriceForSize(item, size);
+  const basePrice = isMeal ? item.priceM || item.priceL : itemPriceForSize(item, size);
 
   useEffect(() => {
     setSize(defaultItemSize(item));
@@ -90,10 +97,11 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
         orderedByName: orderedByName.trim().slice(0, SCHEMA_LIMITS.DISPLAY_NAME_MAX) || defaultOrdererName || '我',
         drinkName: item.name,
         category: item.category,
-        size,
-        sugar,
-        ice,
+        size: isMeal ? 'M' : size,
+        sugar: isMeal ? '' : sugar,
+        ice: isMeal ? '' : ice,
         toppings: selectedToppings,
+        kind,
         basePrice,
         toppingsPrice,
         unitPrice,
@@ -159,7 +167,15 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
 
         {/* Scrollable Customization Body */}
         <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
+          {isMeal && (
+            <div className="flex items-baseline justify-between">
+              <span className="text-sm font-semibold text-[#1A1D1B]">價格</span>
+              <span className="font-num text-sm font-bold text-[#1A1D1B]">NT${basePrice}</span>
+            </div>
+          )}
+
           {/* Size Selection */}
+          {!isMeal && (
           <div>
             <div className="flex items-baseline justify-between mb-2.5">
               <span className="text-sm font-semibold text-[#1A1D1B]">杯型尺寸</span>
@@ -183,8 +199,10 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
               ))}
             </div>
           </div>
+          )}
 
           {/* Ice / Temperature */}
+          {!isMeal && (
           <div>
             <div className="flex items-baseline justify-between mb-2.5">
               <span className="text-sm font-semibold text-[#1A1D1B]">冰塊溫度</span>
@@ -212,8 +230,10 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
               })}
             </div>
           </div>
+          )}
 
           {/* Sugar Level */}
+          {!isMeal && (
           <div>
             <div className="flex items-baseline justify-between mb-2.5">
               <span className="text-sm font-semibold text-[#1A1D1B]">甜度調整</span>
@@ -239,12 +259,13 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
               })}
             </div>
           </div>
+          )}
 
           {/* Toppings */}
           {toppings.length > 0 && (
             <div>
               <div className="flex items-baseline justify-between mb-2.5">
-                <span className="text-sm font-semibold text-[#1A1D1B]">加料口感</span>
+                <span className="text-sm font-semibold text-[#1A1D1B]">{isMeal ? '加點' : '加料口感'}</span>
                 <span className="text-xs text-[#5F6761]">可複選</span>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -326,7 +347,7 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
               value={note}
               maxLength={SCHEMA_LIMITS.NOTE_MAX}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="例如：不要吸管、多一點珍珠、茶味重一點"
+              placeholder={isMeal ? '例如：不要辣、飯少一點' : '例如：不要吸管、多一點珍珠、茶味重一點'}
               className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] text-sm text-[#1A1D1B] focus:outline-none focus:border-[#1D6B4A] focus:bg-white transition-colors"
             />
           </div>
@@ -338,7 +359,7 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
             <button
               type="button"
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              aria-label="減少杯數"
+              aria-label={`減少${unit}數`}
               className="min-w-[44px] min-h-[48px] flex items-center justify-center text-[#1A1D1B] hover:bg-[#EEECE7] rounded-l-xl transition-colors"
             >
               <Minus className="w-4 h-4" />
@@ -349,7 +370,7 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
             <button
               type="button"
               onClick={() => setQuantity((q) => Math.min(SCHEMA_LIMITS.MAX_QTY, q + 1))}
-              aria-label="增加杯數"
+              aria-label={`增加${unit}數`}
               className="min-w-[44px] min-h-[48px] flex items-center justify-center text-[#1A1D1B] hover:bg-[#EEECE7] rounded-r-xl transition-colors"
             >
               <Plus className="w-4 h-4" />

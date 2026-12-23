@@ -1,4 +1,5 @@
-import type { DrinkSize, MenuData, MenuItem, ToppingOption } from '../types';
+import type { DrinkSize, MenuData, MenuItem, MenuKind, ToppingOption } from '../types';
+import { applyMenuKind, detectMenuKind } from './menuKind';
 import { normalizeSizes } from './menuSizes';
 
 function normalizeOptionList(value: unknown): string[] {
@@ -66,6 +67,7 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
         description: String(item.description || '').trim().slice(0, 60),
         allowHot: Boolean(item.allowHot),
         popular: Boolean(item.popular),
+        ...(item.kind === 'meal' || item.kind === 'drink' ? { kind: item.kind } : {}),
       };
     });
 
@@ -93,16 +95,20 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
 
   const sugarOptions = normalizeOptionList(raw?.sugarOptions);
   const iceOptions = normalizeOptionList(raw?.iceOptions);
+  const requestedKind: MenuKind | undefined = raw?.menuKind === 'meal' || raw?.menuKind === 'drink' ? raw.menuKind : undefined;
 
-  return {
-    shopName: String(raw?.shopName || '掃描手搖茶單').trim().slice(0, 60) || '掃描手搖茶單',
+  const menu: MenuData = {
+    shopName: String(raw?.shopName || '掃描菜單').trim().slice(0, 60) || '掃描菜單',
     shopPhone: String(raw?.shopPhone || '').trim().slice(0, 30),
     categories: Array.from(categorySet).slice(0, 18),
     items,
     toppings,
     ...(sugarOptions.length > 0 ? { sugarOptions } : {}),
     ...(iceOptions.length > 0 ? { iceOptions } : {}),
+    ...(requestedKind ? { menuKind: requestedKind } : {}),
   };
+
+  return applyMenuKind(menu, detectMenuKind(menu));
 }
 
 export function isMenuData(value: unknown): value is MenuData {

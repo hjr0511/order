@@ -29,38 +29,42 @@ const menuSchema = {
   properties: {
     shopName: {
       type: 'string',
-      description: '飲料店名稱（繁體中文），若菜單上沒寫請依品項風格合理命名如「手搖茶飲菜單」',
+      description: '店家名稱（繁體中文），若菜單上沒寫請依品項風格合理命名如「掃描菜單」',
     },
     shopPhone: {
       type: 'string',
       description: '菜單上的店家電話（若無則留空字串）',
     },
+    menuKind: {
+      type: 'string',
+      description: '飲料菜單填 drink，便當或一般餐廳填 meal',
+    },
     categories: {
       type: 'array',
       items: { type: 'string' },
-      description: '飲品分類列表，例如：原茶系列、鮮奶拿鐵、果茶特調、口感嚼嚼',
+      description: '分類列表，例如：原茶系列、鮮奶拿鐵、便當、套餐',
     },
     items: {
       type: 'array',
       items: {
         type: 'object',
         properties: {
-          name: { type: 'string', description: '飲品名稱（繁體中文）' },
+          name: { type: 'string', description: '品項名稱（繁體中文）' },
           category: { type: 'string', description: '所屬分類，需對應 categories 其中一項' },
-          priceM: { type: 'number', description: '中杯 (M) 價格（新台幣整數，若只有大杯請與 priceL 相同）' },
-          priceL: { type: 'number', description: '大杯 (L) 價格（新台幣整數，若只有中杯請與 priceM 相同）' },
+          priceM: { type: 'number', description: '中杯價格，或餐點的單一價格（新台幣整數）' },
+          priceL: { type: 'number', description: '大杯價格；餐點或只有中杯時與 priceM 相同' },
           sizes: {
             type: 'array',
             items: { type: 'string', description: '可選杯型，只能是 M 或 L' },
-            description: '此品項實際提供的杯型。只有大杯填 ["L"]，只有中杯填 ["M"]，兩者都有填 ["M","L"]',
+            description: '飲料實際提供的杯型。餐點不要填 sizes',
           },
-          description: { type: 'string', description: '簡短特色說明或基底茶種（15字內，無則留空）' },
-          allowHot: { type: 'boolean', description: '是否可做熱飲（純冰沙、氣泡飲、冰鮮果類通常為 false）' },
+          description: { type: 'string', description: '簡短特色說明（15字內，無則留空）' },
+          allowHot: { type: 'boolean', description: '飲料是否可做熱飲；餐點填 false' },
           popular: { type: 'boolean', description: '是否為菜單標示推薦、招牌或星號品項' },
         },
-        required: ['name', 'category', 'priceM', 'priceL', 'sizes', 'description', 'allowHot', 'popular'],
+        required: ['name', 'category', 'priceM', 'priceL', 'description', 'allowHot', 'popular'],
       },
-      description: '從菜單辨識出的所有飲料品項（最多 80 項）',
+      description: '從菜單辨識出的所有品項（最多 80 項）',
     },
     toppings: {
       type: 'array',
@@ -72,7 +76,7 @@ const menuSchema = {
         },
         required: ['name', 'price'],
       },
-      description: '從菜單辨識出的加料清單；若菜單未列出加料，請回傳常見台式手搖加料預設清單',
+      description: '從菜單辨識出的加料或加點；若菜單未列出，請回傳空陣列',
     },
     sugarOptions: {
       type: 'array',
@@ -100,7 +104,7 @@ app.post('/api/scan-menu', async (req, res) => {
     };
 
     if (!imageBase64 || typeof imageBase64 !== 'string') {
-      res.status(400).json({ error: '請先拍攝或上傳清晰的飲料菜單照片。' });
+      res.status(400).json({ error: '請先拍攝或上傳清晰的菜單照片。' });
       return;
     }
 
@@ -118,7 +122,7 @@ app.post('/api/scan-menu', async (req, res) => {
     const interaction = await ai.interactions.create({
       model: 'gemini-helium',
       system_instruction:
-        '你是專精台灣手搖飲料菜單辨識的 OCR 專家。請精確辨識圖片中每一款飲料的名稱、分類、杯型與價格，以及加料價目表。所有文字一律輸出繁體中文，價格必須為新台幣正整數。不要遺漏菜單中的項目，也不要捏造不存在的飲料或杯型。請依分類標題的 M、L 標示判斷：只有大杯時 sizes 為 ["L"]，只有中杯時 sizes 為 ["M"]，兩者都有時 sizes 為 ["M","L"]。50:65 或 50/65 表示中杯 50、大杯 65。只有單一價格時，priceM 與 priceL 都填該價格。sugarOptions 與 iceOptions 必須使用菜單印出的甜度與冰量原文，不要改寫成其他店的用語。品項標示可做熱飲時 allowHot 為 true，限冰飲為 false。',
+        '你是辨識台灣菜單的 OCR 專家。菜單可能是手搖飲料，也可能是便當或一般餐廳。請精確辨識每一個品項的名稱、分類與價格，以及加料或加點。所有文字一律輸出繁體中文，價格必須為新台幣正整數。不要遺漏項目，也不要捏造品項、杯型、甜度、冰量或加料。menuKind：飲料店填 drink，便當或一般餐廳填 meal。飲料依 M、L 標示判斷 sizes；餐點不要填 sizes，priceM 與 priceL 都填該品項價格。便當店若另賣茶飲，那些品項仍依飲料規則。50:65 或 50/65 表示中杯 50、大杯 65。sugarOptions 與 iceOptions 必須使用菜單印出的原文；沒寫就留空。菜單沒有加料時 toppings 回傳空陣列。',
       input: [
         {
           type: 'image',
@@ -127,7 +131,7 @@ app.post('/api/scan-menu', async (req, res) => {
         },
         {
           type: 'text',
-          text: '請完整掃描這張飲料菜單圖片，提取店家名稱、電話（如有）、分類、所有飲料品項與中大杯價格，以及加料選項，回傳結構化 JSON。',
+          text: '請完整掃描這張菜單圖片，提取店家名稱、電話（如有）、menuKind、分類、所有品項與價格，以及加料或加點，回傳結構化 JSON。',
         },
       ],
       generation_config: {
@@ -151,7 +155,7 @@ app.post('/api/scan-menu', async (req, res) => {
     const menu = normalizeMenuData(parsed);
 
     if (menu.items.length === 0) {
-      res.status(422).json({ error: '照片中未偵測到有效的飲料品項，請拉近拍攝菜單文字後再試。' });
+      res.status(422).json({ error: '照片中未偵測到有效的品項，請拉近拍攝菜單文字後再試。' });
       return;
     }
 

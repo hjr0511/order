@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type {
   GroupRoom,
+  MenuKind,
   PaymentStatus,
   RoomStatus,
   SplitMode,
@@ -26,12 +27,15 @@ import {
   buildLineSplitMessage,
   buildShopOrderText,
   formatCustomization,
+  summaryUnit,
   type GroupBillSummary,
   type PersonBill,
 } from '../utils/splitBilling';
+import { menuKindOf, orderUnit } from '../utils/menuKind';
 
 interface SplitCheckoutViewProps {
   shopName: string;
+  menuKind?: MenuKind;
   shopPhone: string;
   roomTitle: string;
   activeRoom: GroupRoom | null;
@@ -61,6 +65,7 @@ interface SplitCheckoutViewProps {
 
 export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
   shopName,
+  menuKind,
   shopPhone,
   roomTitle,
   activeRoom,
@@ -194,7 +199,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
                 NT${summary.grandTotal}
               </span>
               <span className="text-sm text-[#5F6761] font-num">
-                共 {summary.totalCups} 杯 · {summary.people.length} 人
+                共 {summary.totalCups} {summaryUnit(summary.consolidatedLines, menuKindOf({ menuKind }))} · {summary.people.length} 人
               </span>
             </div>
           </div>
@@ -243,7 +248,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
         {/* Metrics Row */}
         <div className="grid grid-cols-3 gap-3 mt-5 pt-5 border-t border-[#EEECE7]">
           <div>
-            <p className="text-xs text-[#5F6761]">飲料小計</p>
+            <p className="text-xs text-[#5F6761]">品項小計</p>
             <p className="font-num text-base font-semibold text-[#1A1D1B] mt-0.5">
               NT${summary.drinksTotal}
             </p>
@@ -324,7 +329,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
                   className="w-full min-h-[44px] px-3 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] text-sm"
                 >
                   <option value="equal_person">按人數均分</option>
-                  <option value="per_cup">按杯數比例</option>
+                  <option value="per_cup">按份數比例</option>
                 </select>
               </div>
             </div>
@@ -383,7 +388,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
             <p className="text-xs font-semibold text-[#1A1D1B] mb-2">傳給店家的訂購文字</p>
             <pre className="whitespace-pre-wrap break-words rounded-2xl bg-[#F8F7F4] border border-[#EEECE7] px-4 py-3 text-sm leading-6 text-[#1A1D1B] font-sans">
               {summary.totalCups === 0
-                ? '點完飲料後，這裡會列出要傳給店家的品項、冰塊、甜度、杯數與金額。'
+                ? '點完後，這裡會列出要傳給店家的品項、數量與金額。'
                 : shopMessage}
             </pre>
           </div>
@@ -496,10 +501,10 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
       {summary.totalCups === 0 ? (
         <div className="bg-white border border-[#E7E5E0] rounded-3xl p-10 text-center">
           <p className="text-base font-semibold text-[#1A1D1B]">
-            目前購物車還沒有飲料
+            目前購物車還沒有品項
           </p>
           <p className="text-sm text-[#5F6761] mt-1">
-            先從菜單挑選幾杯飲料加入購物車，這裡就會整理給店家的訂購文字，並幫每個人算好金額。
+            先從菜單挑選品項加入購物車，這裡就會整理給店家的訂購文字，並幫每個人算好金額。
           </p>
         </div>
       ) : subTab === 'split' ? (
@@ -526,7 +531,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
                         {person.name}
                       </h4>
                       <span className="text-xs text-[#5F6761]">
-                        {person.cupCount} 杯
+                        {person.cupCount} {summaryUnit(summary.consolidatedLines, menuKindOf({ menuKind }))}
                       </span>
                     </div>
                     <div className="mt-1 flex items-center gap-1.5 text-xs">
@@ -560,7 +565,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
                     </div>
                     {(person.deliveryShare > 0 || person.discountShare > 0) && (
                       <div className="font-num text-[11px] text-[#5F6761] mt-0.5">
-                        飲料 ${person.drinksSubtotal}
+                        品項 ${person.drinksSubtotal}
                         {person.deliveryShare > 0 ? ` · 外送 +$${person.deliveryShare}` : ''}
                         {person.discountShare > 0 ? ` · 折抵 -$${person.discountShare}` : ''}
                       </div>
@@ -582,10 +587,12 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
                         <span className="text-xs text-[#5F6761] ml-1.5 font-num">
                           ×{o.quantity}
                         </span>
-                        <p className="text-xs text-[#5F6761] mt-0.5">
-                          {formatCustomization(o)}
-                          {o.note ? ` · 備註：${o.note}` : ''}
-                        </p>
+                        {(formatCustomization(o) || o.note) && (
+                          <p className="text-xs text-[#5F6761] mt-0.5">
+                            {formatCustomization(o)}
+                            {o.note ? `${formatCustomization(o) ? ' · ' : ''}備註：${o.note}` : ''}
+                          </p>
+                        )}
                       </div>
                       <span className="font-num text-sm text-[#1A1D1B] shrink-0">
                         ${o.totalPrice}
@@ -718,16 +725,18 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
                         {line.drinkName}
                       </span>
                       <span className="font-num text-base font-bold text-[#1D6B4A] shrink-0 text-right">
-                        × {line.totalQty} 杯
+                        × {line.totalQty} {orderUnit(line.kind)}
                         <span className="block text-xs font-semibold text-[#1A1D1B] mt-0.5">
-                          每杯 ${line.unitPrice} · 合計 ${line.subtotal}
+                          每{orderUnit(line.kind)} ${line.unitPrice} · 合計 ${line.subtotal}
                         </span>
                       </span>
                     </div>
-                    <p className="text-xs text-[#5F6761] mt-0.5">
-                      {formatCustomization(line)}
-                      {line.note ? ` · 備註：${line.note}` : ''}
-                    </p>
+                    {(formatCustomization(line) || line.note) && (
+                      <p className="text-xs text-[#5F6761] mt-0.5">
+                        {formatCustomization(line)}
+                        {line.note ? `${formatCustomization(line) ? ' · ' : ''}備註：${line.note}` : ''}
+                      </p>
+                    )}
                     <p className="text-[11px] text-[#8A918C] mt-1">
                       點餐人：{line.orderers.join('、')}
                     </p>
@@ -779,7 +788,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
               {/* Amount Display */}
               <div className="p-5 rounded-2xl bg-[#F8F7F4] border border-[#E7E5E0] text-center">
                 <p className="text-xs text-[#5F6761]">
-                  {shopName} · 共 {checkoutPerson.cupCount} 杯
+                  {shopName} · 共 {checkoutPerson.cupCount} {summaryUnit(summary.consolidatedLines, menuKindOf({ menuKind }))}
                 </p>
                 <div className="font-num text-4xl font-bold text-[#1A1D1B] my-2">
                   NT${checkoutPerson.finalAmount}
@@ -834,7 +843,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
                 ) : (
                   <a
                     href={buildLineShareUrl(
-                      `我已準備好付款【${shopName}】飲料費 NT$${checkoutPerson.finalAmount}（${checkoutPerson.name}），請問主揪 LINE Pay / 轉帳帳號？`,
+                      `我已準備好付款【${shopName}】餐費 NT$${checkoutPerson.finalAmount}（${checkoutPerson.name}），請問主揪 LINE Pay / 轉帳帳號？`,
                     )}
                     target="_blank"
                     rel="noopener noreferrer"

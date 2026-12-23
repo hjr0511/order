@@ -83,4 +83,46 @@ describe('buildShopOrderText', () => {
       ['【喫茶小舖】訂購總表（共 3 杯｜總計 NT$180）', '1. 珍珠奶茶 (中杯 · 正常冰 · 半糖) × 3 杯，每杯 $60，合計 $180'].join('\n'),
     );
   });
+
+  it('lists meal items without cup size, ice, or sweetness', () => {
+    const summary = calculateGroupBill(
+      [
+        order({
+          id: '1',
+          drinkName: '排骨便當',
+          kind: 'meal',
+          size: 'M',
+          sugar: '',
+          ice: '',
+          basePrice: 90,
+          unitPrice: 90,
+          totalPrice: 90,
+          note: '不要辣',
+        }),
+        order({
+          id: '2',
+          drinkName: '排骨便當',
+          kind: 'meal',
+          orderedByName: '小華',
+          size: 'M',
+          sugar: '',
+          ice: '',
+          basePrice: 90,
+          unitPrice: 90,
+          quantity: 2,
+          totalPrice: 180,
+          note: '不要辣',
+        }),
+      ],
+      [],
+      0,
+      0,
+      'equal_person',
+    );
+
+    assert.equal(
+      buildShopOrderText({ shopName: '池上便當', summary }),
+      ['【池上便當】訂購總表（共 3 份｜總計 NT$270）', '1. 排骨便當 [不要辣] × 3 份，每份 $90，合計 $270'].join('\n'),
+    );
+  });
 });

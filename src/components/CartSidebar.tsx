@@ -7,14 +7,17 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { SCHEMA_LIMITS, type DrinkOrder, type RoomStatus } from '../types';
+import { SCHEMA_LIMITS, type DrinkOrder, type MenuKind, type RoomStatus } from '../types';
 import {
   formatCustomization,
+  summaryUnit,
   type GroupBillSummary,
 } from '../utils/splitBilling';
+import { menuKindOf, orderKindOf, orderUnit } from '../utils/menuKind';
 
 interface CartSidebarProps {
   shopName: string;
+  menuKind?: MenuKind;
   orders: DrinkOrder[];
   summary: GroupBillSummary;
   roomStatus: RoomStatus;
@@ -29,6 +32,7 @@ interface CartSidebarProps {
 
 export const CartSidebar: React.FC<CartSidebarProps> = ({
   shopName,
+  menuKind,
   orders,
   summary,
   roomStatus,
@@ -51,7 +55,7 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({
             {isCloudRoom ? '揪團同步購物車' : '我的點單購物車'}
           </h3>
           <p className="text-xs text-[#5F6761] mt-0.5 font-num">
-            {shopName} · {summary.totalCups} 杯 · {summary.people.length} 人
+            {shopName} · {summary.totalCups} {summaryUnit(summary.consolidatedLines, menuKindOf({ menuKind }))} · {summary.people.length} 人
           </p>
         </div>
         <button
@@ -73,7 +77,7 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({
             </div>
             <p className="text-sm font-semibold text-[#1A1D1B]">購物車空空的</p>
             <p className="text-xs text-[#5F6761]">
-              點選左側菜單品項，自由調整去冰、半糖與加料加入。
+              點選菜單品項即可加入。飲料可調整冰塊甜度，餐點可填備註。
             </p>
           </div>
         ) : (
@@ -84,7 +88,7 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({
                   {person.name}
                 </span>
                 <span className="font-num text-xs font-semibold text-[#5F6761]">
-                  飲料小計 NT${person.drinksSubtotal}
+                  小計 NT${person.drinksSubtotal}
                 </span>
               </div>
 
@@ -103,9 +107,11 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({
                         <p className="text-sm font-semibold text-[#1A1D1B] truncate">
                           {order.drinkName}
                         </p>
-                        <p className="text-xs text-[#5F6761] mt-0.5 leading-snug">
-                          {formatCustomization(order)}
-                        </p>
+                        {formatCustomization(order) && (
+                          <p className="text-xs text-[#5F6761] mt-0.5 leading-snug">
+                            {formatCustomization(order)}
+                          </p>
+                        )}
                         {order.note && (
                           <p className="text-[11px] text-[#8A918C] mt-0.5">
                             備註：{order.note}
@@ -122,7 +128,7 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({
                             <button
                               type="button"
                               onClick={() => onUpdateQty(order, order.quantity - 1)}
-                              aria-label="減少一杯"
+                              aria-label={`減少一${orderUnit(orderKindOf(order))}`}
                               className="w-7 h-7 rounded-lg border border-[#E7E5E0] flex items-center justify-center text-[#5F6761] hover:bg-[#F3F1EC]"
                             >
                               {order.quantity === 1 ? (
@@ -138,7 +144,7 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({
                               type="button"
                               onClick={() => onUpdateQty(order, order.quantity + 1)}
                               disabled={order.quantity >= SCHEMA_LIMITS.MAX_QTY}
-                              aria-label="增加一杯"
+                              aria-label={`增加一${orderUnit(orderKindOf(order))}`}
                               className="w-7 h-7 rounded-lg border border-[#E7E5E0] flex items-center justify-center text-[#5F6761] hover:bg-[#F3F1EC] disabled:opacity-40"
                             >
                               <Plus className="w-3.5 h-3.5" />

@@ -1,5 +1,7 @@
 export type DrinkSize = 'M' | 'L';
 
+export type MenuKind = 'drink' | 'meal';
+
 export type RoomStatus = 'open' | 'locked' | 'completed';
 
 export type SplitMode = 'equal_person' | 'per_cup';
@@ -22,6 +24,7 @@ export interface MenuItem {
   allowHot: boolean;
   popular: boolean;
   imageUrl?: string;
+  kind?: MenuKind;
 }
 
 export interface MenuData {
@@ -32,6 +35,7 @@ export interface MenuData {
   toppings: ToppingOption[];
   sugarOptions?: string[];
   iceOptions?: string[];
+  menuKind?: MenuKind;
 }
 
 export interface UserProfile {
@@ -87,6 +91,7 @@ export interface DrinkOrder {
   quantity: number;
   totalPrice: number;
   note: string;
+  kind?: MenuKind;
 }
 
 export const SUGAR_OPTIONS = [

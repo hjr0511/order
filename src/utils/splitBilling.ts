@@ -1,4 +1,5 @@
-import type { DrinkOrder, PaymentStatus, RoomMember, SplitMode } from '../types';
+import type { DrinkOrder, MenuKind, PaymentStatus, RoomMember, SplitMode } from '../types';
+import { orderKindOf, orderUnit } from './menuKind';
 
 export interface PersonBill {
   key: string;
@@ -23,6 +24,7 @@ export interface ConsolidatedDrinkLine {
   ice: string;
   toppings: string[];
   note: string;
+  kind: MenuKind;
   totalQty: number;
   unitPrice: number;
   subtotal: number;
@@ -41,16 +43,26 @@ export interface GroupBillSummary {
   consolidatedLines: ConsolidatedDrinkLine[];
 }
 
-export function formatCustomization(order: Pick<DrinkOrder, 'size' | 'ice' | 'sugar' | 'toppings'>): string {
-  const parts = [
-    order.size === 'L' ? '大杯' : '中杯',
-    order.ice,
-    order.sugar,
-  ];
+export function formatCustomization(order: Pick<DrinkOrder, 'size' | 'ice' | 'sugar' | 'toppings' | 'kind'>): string {
+  const kind = orderKindOf(order);
+  const parts = kind === 'meal'
+    ? []
+    : [
+        order.size === 'L' ? '大杯' : '中杯',
+        order.ice,
+        order.sugar,
+      ].filter(Boolean);
   if (order.toppings.length > 0) {
     parts.push(`加${order.toppings.join('、')}`);
   }
   return parts.join(' · ');
+}
+
+export function summaryUnit(lines: Array<Pick<ConsolidatedDrinkLine, 'kind'>>, fallback: MenuKind = 'drink'): '杯' | '份' | '項' {
+  if (lines.length === 0) return orderUnit(fallback);
+  const kinds = new Set(lines.map((line) => line.kind));
+  if (kinds.size === 1) return orderUnit(lines[0].kind);
+  return '項';
 }
 
 /** Split `total` whole dollars by weight so the shares always add back to `total`. */
@@ -171,11 +183,13 @@ export function calculateGroupBill(
   const consolidatedMap = new Map<string, ConsolidatedDrinkLine>();
   for (const order of orders) {
     const sortedToppings = [...order.toppings].sort();
+    const kind = orderKindOf(order);
     const key = [
+      kind,
       order.drinkName,
-      order.size,
-      order.ice,
-      order.sugar,
+      kind === 'meal' ? '' : order.size,
+      kind === 'meal' ? '' : order.ice,
+      kind === 'meal' ? '' : order.sugar,
       sortedToppings.join('+'),
       order.note.trim(),
     ].join('|');
@@ -196,6 +210,7 @@ export function calculateGroupBill(
         ice: order.ice,
         toppings: [...order.toppings],
         note: order.note.trim(),
+        kind,
         totalQty: order.quantity,
         unitPrice: order.unitPrice,
         subtotal: order.totalPrice,
@@ -226,12 +241,14 @@ export function buildShopOrderText(params: {
   summary: GroupBillSummary;
 }): string {
   const { shopName, summary } = params;
+  const unit = summaryUnit(summary.consolidatedLines);
   const lines = [
-    `【${shopName}】訂購總表（共 ${summary.totalCups} 杯｜總計 NT$${summary.grandTotal}）`,
-    ...summary.consolidatedLines.map(
-      (line, i) =>
-        `${i + 1}. ${line.drinkName} (${formatCustomization(line)})${line.note ? ` [${line.note}]` : ''} × ${line.totalQty} 杯，每杯 $${line.unitPrice}，合計 $${line.subtotal}`,
-    ),
+    `【${shopName}】訂購總表（共 ${summary.totalCups} ${unit}｜總計 NT$${summary.grandTotal}）`,
+    ...summary.consolidatedLines.map((line, i) => {
+      const lineUnit = orderUnit(line.kind);
+      const customization = formatCustomization(line);
+      return `${i + 1}. ${line.drinkName}${customization ? ` (${customization})` : ''}${line.note ? ` [${line.note}]` : ''} × ${line.totalQty} ${lineUnit}，每${lineUnit} $${line.unitPrice}，合計 $${line.subtotal}`;
+    }),
   ];
   return lines.join('\n');
 }
@@ -266,9 +283,9 @@ export function buildLineSplitMessage(params: {
     s === 'confirmed' ? '已收款' : s === 'paid_reported' ? '已回報付款' : '待付款';
 
   const lines: string[] = [
-    `🧋 【${shopName}】飲料揪團分帳明細`,
+    `【${shopName}】揪團分帳明細`,
     `團名：${title}`,
-    `共 ${summary.totalCups} 杯｜總計 NT$${summary.grandTotal}`,
+    `共 ${summary.totalCups} ${summaryUnit(summary.consolidatedLines)}｜總計 NT$${summary.grandTotal}`,
   ];
 
   if (summary.deliveryFee > 0) {
@@ -284,7 +301,7 @@ export function buildLineSplitMessage(params: {
     const drinksText = person.orders
       .map(
         (o) =>
-          `  • ${o.drinkName} (${formatCustomization(o)}) ×${o.quantity} $${o.totalPrice}`,
+          `  • ${o.drinkName}${formatCustomization(o) ? ` (${formatCustomization(o)})` : ''} ×${o.quantity} $${o.totalPrice}`,
       )
       .join('\n');
     const feeNote =

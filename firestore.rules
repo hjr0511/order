@@ -93,7 +93,7 @@ service cloud.firestore {
 
     function isValidRoomMenu(d) {
       return d.keys().hasAll(['roomId', 'hostId', 'shopName', 'categories', 'items', 'toppings', 'updatedBy', 'createdAt', 'updatedAt']) &&
-        d.keys().hasOnly(['roomId', 'hostId', 'shopName', 'categories', 'items', 'toppings', 'sugarOptions', 'iceOptions', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['roomId', 'hostId', 'shopName', 'categories', 'items', 'toppings', 'sugarOptions', 'iceOptions', 'menuKind', 'updatedBy', 'createdAt', 'updatedAt']) &&
         isValidId(d.roomId) &&
         isValidId(d.hostId) &&
         d.shopName is string && d.shopName.size() >= 1 && d.shopName.size() <= 80 &&
@@ -102,6 +102,7 @@ service cloud.firestore {
         d.toppings is list && d.toppings.size() <= 25 && (d.toppings.size() == 0 || d.toppings[0] is map) &&
         (!('sugarOptions' in d) || (d.sugarOptions is list && d.sugarOptions.size() <= 12 && (d.sugarOptions.size() == 0 || d.sugarOptions[0] is string))) &&
         (!('iceOptions' in d) || (d.iceOptions is list && d.iceOptions.size() <= 12 && (d.iceOptions.size() == 0 || d.iceOptions[0] is string))) &&
+        (!('menuKind' in d) || d.menuKind in ['drink', 'meal']) &&
         isValidId(d.updatedBy) &&
         d.updatedBy == request.auth.uid &&
         d.createdAt is timestamp &&
@@ -130,7 +131,7 @@ service cloud.firestore {
         d.keys().hasOnly([
           'roomId', 'userId', 'orderedByName', 'drinkName', 'category',
           'size', 'sugar', 'ice', 'toppings', 'basePrice', 'toppingsPrice',
-          'unitPrice', 'quantity', 'totalPrice', 'note', 'createdAt', 'updatedAt'
+          'unitPrice', 'quantity', 'totalPrice', 'note', 'kind', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(d.roomId) &&
         isValidId(d.userId) &&
@@ -138,8 +139,10 @@ service cloud.firestore {
         d.drinkName is string && d.drinkName.size() >= 1 && d.drinkName.size() <= 80 &&
         d.category is string && d.category.size() >= 1 && d.category.size() <= 40 &&
         d.size in ['M', 'L'] &&
-        d.sugar is string && d.sugar.size() >= 1 && d.sugar.size() <= 20 &&
-        d.ice is string && d.ice.size() >= 1 && d.ice.size() <= 20 &&
+        d.sugar is string && d.sugar.size() <= 20 &&
+        d.ice is string && d.ice.size() <= 20 &&
+        (!('kind' in d) || d.kind in ['drink', 'meal']) &&
+        ((('kind' in d) && d.kind == 'meal') || (d.sugar.size() >= 1 && d.ice.size() >= 1)) &&
         d.toppings is list && d.toppings.size() <= 10 && (d.toppings.size() == 0 || d.toppings[0] is string) &&
         d.basePrice is number && d.basePrice >= 0 && d.basePrice <= 2000 &&
         d.toppingsPrice is number && d.toppingsPrice >= 0 && d.toppingsPrice <= 1000 &&
@@ -241,7 +244,7 @@ service cloud.firestore {
           incoming().updatedAt == request.time &&
           isHost(roomId) &&
           getRoom(roomId).data.status != 'completed' &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['shopName', 'categories', 'items', 'toppings', 'sugarOptions', 'iceOptions', 'updatedBy', 'updatedAt']);
+          incoming().diff(existing()).affectedKeys().hasOnly(['shopName', 'categories', 'items', 'toppings', 'sugarOptions', 'iceOptions', 'menuKind', 'updatedBy', 'updatedAt']);
 
         allow delete: if isVerified() && isValidId(roomId) && isValidId(menuId) && isHost(roomId);
       }
