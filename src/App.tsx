@@ -26,9 +26,10 @@ import {
   signOutUser,
 } from './firebase';
 import {
-  ASSETS,
   EMPTY_MENU,
-  getDrinkThumbnail,
+  getHeroAlt,
+  getHeroImage,
+  getItemThumbnail,
   isBuiltInSampleMenu,
 } from './data/presetMenus';
 import { SCHEMA_LIMITS } from './types';
@@ -738,8 +739,8 @@ export default function App() {
                   }`}
                 >
                   <img
-                    src={ASSETS.heroTeaBar}
-                    alt="台灣手搖職人茶飲"
+                    src={getHeroImage(menuKindOf(currentMenu))}
+                    alt={getHeroAlt(menuKindOf(currentMenu))}
                     referrerPolicy="no-referrer"
                     className="absolute inset-0 w-full h-full object-cover opacity-85"
                   />
@@ -909,7 +910,7 @@ export default function App() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     {filteredItems.map((item) => {
                       const thumbUrl =
-                        item.imageUrl || getDrinkThumbnail(item.category, item.name);
+                        item.imageUrl || getItemThumbnail(itemKindOf(currentMenu, item), item.category, item.name);
                       const disabled = currentRoomStatus !== 'open';
 
                       return (
