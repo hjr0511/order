@@ -651,7 +651,9 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
                 {shopName} 合併點單總表
               </h3>
               <p className="text-xs text-[#5F6761] mt-0.5">
-                已自動合併相同冰塊甜度與加料的品項，方便主揪直接唸給店員
+                {menuKindOf({ menuKind }) === 'meal'
+                  ? '已自動合併相同品項與加點，方便主揪直接唸給店員'
+                  : '已自動合併相同冰塊甜度與加料的品項，方便主揪直接唸給店員'}
               </p>
             </div>
             <div className="flex items-center gap-2">

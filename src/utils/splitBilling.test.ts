@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { DrinkOrder } from '../types';
-import { buildShopOrderText, calculateGroupBill } from './splitBilling';
+import { buildLineInviteText, buildShopOrderText, calculateGroupBill } from './splitBilling';
 
 function order(partial: Partial<DrinkOrder> & Pick<DrinkOrder, 'id' | 'drinkName'>): DrinkOrder {
   return {
@@ -124,5 +124,20 @@ describe('buildShopOrderText', () => {
       buildShopOrderText({ shopName: '池上便當', summary }),
       ['【池上便當】訂購總表（共 3 份｜總計 NT$270）', '1. 排骨便當 [不要辣] × 3 份，每份 $90，合計 $270'].join('\n'),
     );
+  });
+});
+
+describe('buildLineInviteText', () => {
+  it('uses meal wording for a meal group', () => {
+    const text = buildLineInviteText({
+      title: '午餐團',
+      shopName: '池上便當',
+      roomCode: 'TEA-1234',
+      shareUrl: 'https://example.com/order',
+      menuKind: 'meal',
+    });
+    assert.match(text, /揪團點餐囉/);
+    assert.match(text, /選份數、加點與備註/);
+    assert.doesNotMatch(text, /冰塊甜度/);
   });
 });

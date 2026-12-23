@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import type { GroupRoom, MenuData, SplitMode } from '../types';
+import { menuKindOf } from '../utils/menuKind';
 import { buildLineInviteText, buildLineShareUrl } from '../utils/splitBilling';
 
 interface GroupRoomModalProps {
@@ -173,6 +174,7 @@ export const GroupRoomModal: React.FC<GroupRoomModalProps> = ({
           roomCode: activeRoom.roomCode,
           deadlineText: activeRoom.deadlineText,
           shareUrl,
+          menuKind: menuKindOf(currentMenu),
         }),
       )
     : '';

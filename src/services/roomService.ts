@@ -85,7 +85,7 @@ export async function saveUserProfile(profile: UserProfile): Promise<void> {
     const safeDisplayName = clampStr(profile.displayName, SCHEMA_LIMITS.DISPLAY_NAME_MAX, '飲料團員') || '飲料團員';
     const safeLinePayUrl = clampStr(profile.linePayUrl, SCHEMA_LIMITS.LINE_PAY_URL_MAX);
     const safeLineId = clampStr(profile.lineId, 60);
-    const safeBankHint = clampStr(profile.bankHint, 120);
+    const safeBankHint = clampStr(profile.bankHint, SCHEMA_LIMITS.LINE_PAY_NOTE_MAX);
 
     if (snap.exists()) {
       await updateDoc(ref, {
@@ -208,7 +208,7 @@ export async function createGroupRoom(params: {
     const safeItems = safeMenuItems(params.menu.items, safeCategories[0] || '原茶');
     const safeToppings = params.menu.toppings.slice(0, SCHEMA_LIMITS.MAX_TOPPINGS).map((t) => ({
       name: clampStr(t.name, 24),
-      price: Math.max(0, Math.min(200, Math.round(t.price))),
+      price: Math.max(0, Math.min(1000, Math.round(t.price))),
     }));
     const safeSugarOptions = (params.menu.sugarOptions || []).map((option) => clampStr(option, 12)).filter(Boolean).slice(0, 12);
     const safeIceOptions = (params.menu.iceOptions || []).map((option) => clampStr(option, 12)).filter(Boolean).slice(0, 12);
@@ -323,7 +323,7 @@ export async function updateRoomMenu(
     const safeItems = safeMenuItems(menu.items, safeCategories[0] || '原茶');
     const safeToppings = menu.toppings.slice(0, SCHEMA_LIMITS.MAX_TOPPINGS).map((t) => ({
       name: clampStr(t.name, 24),
-      price: Math.max(0, Math.min(200, Math.round(t.price))),
+      price: Math.max(0, Math.min(1000, Math.round(t.price))),
     }));
     const safeSugarOptions = (menu.sugarOptions || []).map((option) => clampStr(option, 12)).filter(Boolean).slice(0, 12);
     const safeIceOptions = (menu.iceOptions || []).map((option) => clampStr(option, 12)).filter(Boolean).slice(0, 12);
@@ -470,6 +470,22 @@ export async function updateDrinkOrderQuantity(
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function clearRoomOrders(roomId: string): Promise<void> {
+  const path = `rooms/${roomId}/orders`;
+  try {
+    const snap = await getDocs(collection(db, 'rooms', roomId, 'orders'));
+    for (let index = 0; index < snap.docs.length; index += 400) {
+      const batch = writeBatch(db);
+      for (const orderDoc of snap.docs.slice(index, index + 400)) {
+        batch.delete(orderDoc.ref);
+      }
+      await batch.commit();
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
   }
 }
 

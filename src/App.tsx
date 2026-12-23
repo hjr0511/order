@@ -50,6 +50,7 @@ import { formatItemPrice } from './utils/menuSizes';
 import { applyMenuKind, itemKindOf, menuKindOf } from './utils/menuKind';
 import {
   addDrinkOrder,
+  clearRoomOrders,
   createGroupRoom,
   deleteDrinkOrder,
   fetchMyRooms,
@@ -142,6 +143,8 @@ export default function App() {
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [activeRoom, setActiveRoom] = useState<GroupRoom | null>(null);
   const [roomMenu, setRoomMenu] = useState<MenuData | null>(null);
+  const [roomMenuReady, setRoomMenuReady] = useState(false);
+  const [roomOrdersReady, setRoomOrdersReady] = useState(false);
   const [roomMembers, setRoomMembers] = useState<RoomMember[]>([]);
   const [roomOrders, setRoomOrders] = useState<DrinkOrder[]>([]);
   const [myRooms, setMyRooms] = useState<GroupRoom[]>([]);
@@ -186,6 +189,8 @@ export default function App() {
         setActiveRoomId(null);
         setActiveRoom(null);
         setRoomMenu(null);
+        setRoomMenuReady(false);
+        setRoomOrdersReady(false);
         setRoomMembers([]);
         setRoomOrders([]);
       }
@@ -214,6 +219,12 @@ export default function App() {
   const uid = user?.uid ?? null;
   useEffect(() => {
     if (!authReady || !uid || !activeRoomId) return;
+
+    setActiveRoom(null);
+    setRoomMenu(null);
+    setRoomMenuReady(false);
+    setRoomOrders([]);
+    setRoomOrdersReady(false);
 
     const roomPath = `rooms/${activeRoomId}`;
     const unsubRoom = onSnapshot(
@@ -249,7 +260,11 @@ export default function App() {
     const unsubMenu = onSnapshot(
       doc(db, 'rooms', activeRoomId, 'menus', 'current'),
       (snap) => {
-        if (!snap.exists()) return;
+        if (!snap.exists()) {
+          setRoomMenu(EMPTY_MENU);
+          setRoomMenuReady(true);
+          return;
+        }
         const d = snap.data();
         const loadedMenu: MenuData = {
           shopName: d.shopName,
@@ -262,6 +277,7 @@ export default function App() {
           menuKind: d.menuKind === 'meal' || d.menuKind === 'drink' ? d.menuKind : undefined,
         };
         setRoomMenu(loadedMenu.menuKind ? applyMenuKind(loadedMenu, loadedMenu.menuKind) : loadedMenu);
+        setRoomMenuReady(true);
       },
       (err) => handleFirestoreError(err, OperationType.GET, menuPath),
     );
@@ -290,8 +306,9 @@ export default function App() {
 
     const ordersPath = `rooms/${activeRoomId}/orders`;
     const unsubOrders = onSnapshot(
-      query(collection(db, 'rooms', activeRoomId, 'orders'), limit(120)),
+      query(collection(db, 'rooms', activeRoomId, 'orders')),
       (snap) => {
+        setRoomOrdersReady(true);
         setRoomOrders(
           snap.docs.map((oDoc) => {
             const d = oDoc.data();
@@ -329,11 +346,14 @@ export default function App() {
   }, [authReady, uid, activeRoomId]);
 
   // Unified effective state (Cloud Room vs Local Sandbox)
-  const isCloudRoom = Boolean(activeRoom && activeRoomId && user);
-  const currentMenu: MenuData = isCloudRoom && roomMenu
-    ? { ...roomMenu, shopPhone: activeRoom?.shopPhone || roomMenu.shopPhone }
-    : localState.menu;
-  const currentOrders: DrinkOrder[] = isCloudRoom ? roomOrders : localState.orders;
+  const roomPending = Boolean(activeRoomId && user && (!activeRoom || !roomMenuReady || !roomOrdersReady));
+  const isCloudRoom = Boolean(activeRoom && activeRoomId && user && !roomPending);
+  const currentMenu: MenuData = roomPending
+    ? EMPTY_MENU
+    : isCloudRoom && roomMenu
+      ? { ...roomMenu, shopPhone: activeRoom?.shopPhone || roomMenu.shopPhone }
+      : localState.menu;
+  const currentOrders: DrinkOrder[] = roomPending ? [] : isCloudRoom ? roomOrders : localState.orders;
   const currentDeliveryFee = isCloudRoom ? activeRoom!.deliveryFee : localState.deliveryFee;
   const currentDiscount = isCloudRoom ? activeRoom!.discountAmount : localState.discountAmount;
   const currentSplitMode: SplitMode = isCloudRoom ? activeRoom!.splitMode : localState.splitMode;
@@ -408,6 +428,10 @@ export default function App() {
   const handleAddOrder = async (
     order: Omit<DrinkOrder, 'id' | 'roomId' | 'userId'>,
   ) => {
+    if (roomPending) {
+      showToast('房間菜單還在載入，請稍候再點餐');
+      return;
+    }
     if (isCloudRoom && activeRoomId && user) {
       if (currentRoomStatus !== 'open') {
         showToast('此揪團已收單鎖定，無法新增品項');
@@ -461,7 +485,18 @@ export default function App() {
   };
 
   const handleApplyScannedMenu = async (menu: MenuData) => {
+    if (roomPending) {
+      showToast('房間菜單還在載入，請稍候再更換菜單');
+      return;
+    }
     if (isCloudRoom && activeRoomId && user && isHost) {
+      if (roomOrders.length > 0) {
+        const confirmed = window.confirm(
+          `套用「${menu.shopName}」會清空目前揪團的 ${roomOrders.length} 筆品項。要繼續嗎？`,
+        );
+        if (!confirmed) return;
+      }
+      await clearRoomOrders(activeRoomId);
       await updateRoomMenu(activeRoomId, user.uid, menu);
       showToast(`已更新揪團菜單：${menu.shopName}（${menu.items.length} 品項）`);
     } else {
@@ -788,6 +823,12 @@ export default function App() {
                     </div>
                   </div>
                 </section>
+
+                {roomPending && (
+                  <div className="p-4 rounded-2xl bg-[#F4F7F5] border border-[#D5E3DB] text-sm text-[#1D6B4A]">
+                    正在載入揪團菜單，載入完成前不會顯示本機菜單，也不能點餐。
+                  </div>
+                )}
 
                 {/* Locked Room Notice */}
                 {currentRoomStatus !== 'open' && (

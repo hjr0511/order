@@ -57,7 +57,7 @@ service cloud.firestore {
         d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60 &&
         d.linePayUrl is string && d.linePayUrl.size() <= 300 &&
         d.lineId is string && d.lineId.size() <= 60 &&
-        d.bankHint is string && d.bankHint.size() <= 120 &&
+        d.bankHint is string && d.bankHint.size() <= 160 &&
         d.createdAt is timestamp &&
         d.updatedAt is timestamp;
     }
