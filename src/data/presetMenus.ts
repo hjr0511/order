@@ -1,12 +1,24 @@
-import type { MenuData } from '../types';
+import type { MenuData, MenuKind } from '../types';
 
 // 相對路徑：建置後腳本會內嵌進 index.html，圖片必須跟頁面放在同一層目錄才能載入。
 export const ASSETS = {
   heroTeaBar: './src/assets/images/hero_taiwan_tea_bar_1797730506155.jpg',
+  heroMeal: './src/assets/images/hero_taiwan_meal.jpg',
   bobaMilkTea: './src/assets/images/drink_boba_milk_tea_1797730509601.jpg',
   oolongTea: './src/assets/images/drink_oolong_tea_1797730506767.jpg',
   fruitTea: './src/assets/images/drink_fruit_tea_1797730507904.jpg',
+  mealBento: './src/assets/images/meal_bento.jpg',
+  mealRice: './src/assets/images/meal_rice.jpg',
+  mealNoodle: './src/assets/images/meal_noodle.jpg',
 } as const;
+
+export function getHeroImage(kind: MenuKind): string {
+  return kind === 'meal' ? ASSETS.heroMeal : ASSETS.heroTeaBar;
+}
+
+export function getHeroAlt(kind: MenuKind): string {
+  return kind === 'meal' ? '台灣便當與家常菜' : '台灣手搖職人茶飲';
+}
 
 export function getDrinkThumbnail(category: string, name: string): string {
   const text = `${category} ${name}`;
@@ -37,6 +49,36 @@ export function getDrinkThumbnail(category: string, name: string): string {
     return ASSETS.fruitTea;
   }
   return ASSETS.oolongTea;
+}
+
+export function getMealThumbnail(category: string, name: string): string {
+  const text = `${category} ${name}`;
+  if (
+    text.includes('麵') ||
+    text.includes('粉') ||
+    text.includes('餃') ||
+    text.includes('餛飩') ||
+    text.includes('粄條') ||
+    text.includes('米粉') ||
+    text.includes('冬粉') ||
+    text.includes('湯')
+  ) {
+    return ASSETS.mealNoodle;
+  }
+  if (
+    text.includes('飯') ||
+    text.includes('粥') ||
+    text.includes('丼') ||
+    text.includes('燴') ||
+    text.includes('滷肉')
+  ) {
+    return ASSETS.mealRice;
+  }
+  return ASSETS.mealBento;
+}
+
+export function getItemThumbnail(kind: MenuKind, category: string, name: string): string {
+  return kind === 'meal' ? getMealThumbnail(category, name) : getDrinkThumbnail(category, name);
 }
 
 export const EMPTY_MENU: MenuData = {

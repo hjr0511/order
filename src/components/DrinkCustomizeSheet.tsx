@@ -8,7 +8,7 @@ import {
   type MenuKind,
   type ToppingOption,
 } from '../types';
-import { getDrinkThumbnail } from '../data/presetMenus';
+import { getItemThumbnail } from '../data/presetMenus';
 import { itemKindOf, orderUnit } from '../utils/menuKind';
 import { defaultIceChoice, defaultSugarChoice, menuIceChoices, menuSugarChoices } from '../utils/menuOptions';
 import { defaultItemSize, itemPriceForSize, itemSizes, sizeChoiceLabel } from '../utils/menuSizes';
@@ -115,7 +115,7 @@ export const DrinkCustomizeSheet: React.FC<DrinkCustomizeSheetProps> = ({
     }
   };
 
-  const thumbUrl = item.imageUrl || getDrinkThumbnail(item.category, item.name);
+  const thumbUrl = item.imageUrl || getItemThumbnail(kind, item.category, item.name);
 
   return (
     <div
