@@ -89,6 +89,19 @@ describe('parseMenuText', () => {
 甜度 全糖 七分 五分 三分 無糖
 冰量 正常 少冰 微冰 去冰
 `);
+    assert.equal(menu.shopName, '喫茶小舖');
+    assert.deepEqual(menu.sugarOptions, ['全糖', '七分', '五分', '三分', '無糖']);
+    assert.deepEqual(menu.iceOptions, ['正常', '少冰', '微冰', '去冰']);
+  });
+
+  it('reads sweetness labels even when OCR drops the heading', () => {
+    const menu = parseMenuText(`
+喫茶小舖
+黃金美穀 45
+HE 全糖 七分 五分 三分 無糖
+冰量 正常 少冰 微冰 去冰
+`);
+    assert.equal(menu.shopName, '喫茶小舖');
     assert.deepEqual(menu.sugarOptions, ['全糖', '七分', '五分', '三分', '無糖']);
     assert.deepEqual(menu.iceOptions, ['正常', '少冰', '微冰', '去冰']);
   });

@@ -23,12 +23,14 @@ function extractKnownOptions(line: string, tokens: string[]): string[] {
 }
 
 function readSweetnessAndIce(line: string): { sugarOptions: string[]; iceOptions: string[] } | null {
-  const hasSugar = /甜度|糖度/.test(line);
-  const hasIce = /冰量|冰塊|冰度/.test(line);
+  const sugarOptions = extractKnownOptions(line.replace(/二分/g, '三分'), SUGAR_TOKENS);
+  const iceOptions = extractKnownOptions(line, ICE_TOKENS);
+  const hasSugar = /甜度|糖度/.test(line) || sugarOptions.length >= 3;
+  const hasIce = /冰量|冰塊|冰度/.test(line) || iceOptions.length >= 3;
   if (!hasSugar && !hasIce) return null;
   return {
-    sugarOptions: hasSugar ? extractKnownOptions(line, SUGAR_TOKENS) : [],
-    iceOptions: hasIce ? extractKnownOptions(line, ICE_TOKENS) : [],
+    sugarOptions: hasSugar ? sugarOptions : [],
+    iceOptions: hasIce ? iceOptions : [],
   };
 }
 const CATEGORY_HINTS = ['系列', '類', '茶', '奶', '特調', '拿鐵', '純茶', '鮮奶', '咖啡'];
@@ -77,7 +79,7 @@ function looksLikeNoise(line: string): boolean {
 }
 
 function looksLikeShopName(line: string): boolean {
-  return /店|製茶|茶飲|手搖|茶坊|茶所/.test(line);
+  return /店|舖|坊|堂|館|製茶|茶飲|手搖|茶坊|茶所|喫茶/.test(line);
 }
 
 function looksLikeCategory(line: string): boolean {

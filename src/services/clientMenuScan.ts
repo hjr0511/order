@@ -168,9 +168,13 @@ async function scanMenuViaOcr(
       tessedit_pageseg_mode: tesseract.PSM.SINGLE_BLOCK,
       preserve_interword_spaces: '1',
     });
-    const prepared = await preprocessForOcr(previewUrl);
-    const result = await worker.recognize(prepared);
-    const menu = parseMenuText(result.data.text || '');
+    const original = await worker.recognize(previewUrl);
+    let menu = parseMenuText(original.data.text || '');
+    if (menu.items.length === 0) {
+      const prepared = await preprocessForOcr(previewUrl);
+      const enhanced = await worker.recognize(prepared);
+      menu = parseMenuText(enhanced.data.text || '');
+    }
     if (menu.items.length === 0) {
       throw new Error('照片中未偵測到有效的飲料品項，請拉近拍攝菜單文字後再試。');
     }
