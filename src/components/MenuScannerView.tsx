@@ -1,8 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Camera,
   Check,
+  ClipboardPaste,
   ImagePlus,
   Loader2,
   Plus,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { MenuData, MenuItem } from '../types';
 import { scanMenuImage } from '../services/clientMenuScan';
+import { imageFileFromClipboard } from '../utils/clipboardImage';
 
 interface MenuScannerViewProps {
   currentMenu: MenuData;
@@ -113,6 +115,25 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
     }
   };
 
+  const handleFileSelectedRef = useRef(handleFileSelected);
+  handleFileSelectedRef.current = handleFileSelected;
+  const scanningRef = useRef(scanning);
+  scanningRef.current = scanning;
+
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const image = imageFileFromClipboard(event.clipboardData);
+      if (!image) return;
+
+      event.preventDefault();
+      if (scanningRef.current) return;
+      void handleFileSelectedRef.current(image);
+    };
+
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, []);
+
   const handleUpdateDraftItem = (idx: number, patch: Partial<MenuItem>) => {
     setDraftMenu((prev) => {
       if (!prev) return prev;
@@ -203,7 +224,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
             拍下飲料菜單，秒速轉成揪團點單
           </h2>
           <p className="text-sm text-[#5F6761] mt-2 leading-relaxed">
-            直接拍攝紙本菜單或上傳店家官網價目表截圖，系統將自動辨識店名、分類、中大杯價格與加料清單，辨識後可直接套用給全團朋友點選。
+            直接拍攝紙本菜單、上傳價目表截圖，或在電腦用 Win+Shift+S 截圖後按 Ctrl+V，系統將自動辨識店名、分類、中大杯價格與加料清單，辨識後可直接套用給全團朋友點選。
           </p>
         </div>
 
@@ -234,6 +255,11 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
             <span>從相簿上傳價目表</span>
           </button>
         </div>
+
+        <p className="mt-3 flex items-start gap-2 text-xs text-[#5F6761] leading-relaxed">
+          <ClipboardPaste className="w-4 h-4 shrink-0 mt-0.5 text-[#1D6B4A]" />
+          <span>電腦可按 Win+Shift+S 截下菜單，再按 Ctrl+V 直接貼上辨識，不必先存檔。</span>
+        </p>
 
         {/* Scanning State */}
         {scanning && (
