@@ -403,10 +403,10 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
             <button
               type="button"
               disabled={summary.totalCups === 0}
-              onClick={() => copyText(shopMessage, 'shop_sheet')}
+              onClick={() => copyText(shopMessage, 'shop_copy')}
               className="min-h-[48px] px-5 rounded-xl border border-[#D8D5CE] bg-[#FAF9F6] text-[#1A1D1B] text-sm font-semibold hover:bg-[#F1EFEA] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              {copiedId === 'shop_sheet' ? (
+              {copiedId === 'shop_copy' ? (
                 <>
                   <Check className="w-4 h-4 text-[#1D6B4A]" />
                   <span>已複製店家訂購文字</span>
