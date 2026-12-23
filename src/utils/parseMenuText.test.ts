@@ -180,6 +180,22 @@ HE 全糖 七分 五分 三分 無糖
     assert.equal(menu.items.some((item) => item.name === '荷包蛋'), false);
   });
 
+  it('splits risotto or pasta choices printed on one line', () => {
+    const menu = parseMenuText(`
+洋食小館
+燉飯、義大利麵
+青醬燉飯 / 義大利麵 280
+南瓜醬燉飯 / 義大利麵 280
+`);
+    assert.deepEqual(menu.items.map((item) => item.name), [
+      '青醬燉飯',
+      '青醬義大利麵',
+      '南瓜醬燉飯',
+      '南瓜醬義大利麵',
+    ]);
+    assert.equal(menu.items[1].priceM, 280);
+  });
+
   it('leaves toppings empty when the menu has no topping list', () => {
     const menu = parseMenuText(`
 山嵐茶飲

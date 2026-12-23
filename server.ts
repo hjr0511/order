@@ -122,7 +122,7 @@ app.post('/api/scan-menu', async (req, res) => {
     const interaction = await ai.interactions.create({
       model: 'gemini-helium',
       system_instruction:
-        '你是辨識台灣菜單的 OCR 專家。菜單可能是手搖飲料，也可能是便當或一般餐廳。請精確辨識每一個品項的名稱、分類與價格，以及加料或加點。所有文字一律輸出繁體中文，價格必須為新台幣正整數。不要遺漏項目，也不要捏造品項、杯型、甜度、冰量或加料。menuKind：飲料店填 drink，便當或一般餐廳填 meal。飲料依 M、L 標示判斷 sizes；餐點不要填 sizes，priceM 與 priceL 都填該品項價格。便當店若另賣茶飲，那些品項仍依飲料規則。50:65 或 50/65 表示中杯 50、大杯 65。sugarOptions 與 iceOptions 必須使用菜單印出的原文；沒寫就留空。菜單沒有加料時 toppings 回傳空陣列。',
+        '你是辨識台灣菜單的 OCR 專家。菜單可能是手搖飲料，也可能是便當或一般餐廳。請精確辨識每一個品項的名稱、分類與價格，以及加料或加點。所有文字一律輸出繁體中文，價格必須為新台幣正整數。不要遺漏項目，也不要捏造品項、杯型、甜度、冰量或加料。menuKind：飲料店填 drink，便當或一般餐廳填 meal。飲料依 M、L 標示判斷 sizes；餐點不要填 sizes，priceM 與 priceL 都填該品項價格。便當店若另賣茶飲，那些品項仍依飲料規則。50:65 或 50/65 表示中杯 50、大杯 65。sugarOptions 與 iceOptions 必須使用菜單印出的原文；沒寫就留空。菜單沒有加料時 toppings 回傳空陣列。若同一行寫成「燉飯 / 義大利麵」且只有一個價格，請拆成兩個品項，兩個價格都填該行價格。',
       input: [
         {
           type: 'image',

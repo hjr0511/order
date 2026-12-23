@@ -1,6 +1,7 @@
 import type { DrinkSize, MenuData, MenuItem, MenuKind, ToppingOption } from '../types';
 import { applyMenuKind, detectMenuKind } from './menuKind';
 import { normalizeSizes } from './menuSizes';
+import { splitChoiceItems } from './splitChoiceItems';
 
 function normalizeOptionList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -77,6 +78,7 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
         ...(item.kind === 'meal' || item.kind === 'drink' ? { kind: item.kind } : {}),
       }];
     });
+  const splitItems = splitChoiceItems(items, 80);
 
   const categorySet = new Set<string>();
   if (Array.isArray(raw?.categories)) {
@@ -86,7 +88,7 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
       }
     }
   }
-  for (const item of items) {
+  for (const item of splitItems) {
     categorySet.add(item.category);
   }
 
@@ -112,7 +114,7 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
     shopName: String(raw?.shopName || '掃描菜單').trim().slice(0, 60) || '掃描菜單',
     shopPhone: String(raw?.shopPhone || '').trim().slice(0, 30),
     categories: Array.from(categorySet).slice(0, 18),
-    items,
+    items: splitItems,
     toppings,
     ...(sugarOptions.length > 0 ? { sugarOptions } : {}),
     ...(iceOptions.length > 0 ? { iceOptions } : {}),
