@@ -230,7 +230,7 @@ export function buildShopOrderText(params: {
     `【${shopName}】訂購總表（共 ${summary.totalCups} 杯｜總計 NT$${summary.grandTotal}）`,
     ...summary.consolidatedLines.map(
       (line, i) =>
-        `${i + 1}. ${line.drinkName} (${formatCustomization(line)})${line.note ? ` [${line.note}]` : ''} × ${line.totalQty} 杯，每杯 $${line.unitPrice}`,
+        `${i + 1}. ${line.drinkName} (${formatCustomization(line)})${line.note ? ` [${line.note}]` : ''} × ${line.totalQty} 杯，每杯 $${line.unitPrice}，合計 $${line.subtotal}`,
     ),
   ];
   return lines.join('\n');

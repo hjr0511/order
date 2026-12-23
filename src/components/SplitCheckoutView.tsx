@@ -383,7 +383,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
             <p className="text-xs font-semibold text-[#1A1D1B] mb-2">傳給店家的訂購文字</p>
             <pre className="whitespace-pre-wrap break-words rounded-2xl bg-[#F8F7F4] border border-[#EEECE7] px-4 py-3 text-sm leading-6 text-[#1A1D1B] font-sans">
               {summary.totalCups === 0
-                ? '點完飲料後，這裡會列出要傳給店家的品項、冰塊、甜度與杯數。'
+                ? '點完飲料後，這裡會列出要傳給店家的品項、冰塊、甜度、杯數與金額。'
                 : shopMessage}
             </pre>
           </div>
@@ -720,7 +720,7 @@ export const SplitCheckoutView: React.FC<SplitCheckoutViewProps> = ({
                       <span className="font-num text-base font-bold text-[#1D6B4A] shrink-0 text-right">
                         × {line.totalQty} 杯
                         <span className="block text-xs font-semibold text-[#1A1D1B] mt-0.5">
-                          每杯 ${line.unitPrice}
+                          每杯 ${line.unitPrice} · 合計 ${line.subtotal}
                         </span>
                       </span>
                     </div>
