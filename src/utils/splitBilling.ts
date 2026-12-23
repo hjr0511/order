@@ -194,7 +194,7 @@ export function calculateGroupBill(
         size: order.size,
         sugar: order.sugar,
         ice: order.ice,
-        toppings: sortedToppings,
+        toppings: [...order.toppings],
         note: order.note.trim(),
         totalQty: order.quantity,
         unitPrice: order.unitPrice,
@@ -219,6 +219,21 @@ export function calculateGroupBill(
     unpaidTotal,
     consolidatedLines,
   };
+}
+
+export function buildShopOrderText(params: {
+  shopName: string;
+  summary: GroupBillSummary;
+}): string {
+  const { shopName, summary } = params;
+  const lines = [
+    `【${shopName}】訂購總表（共 ${summary.totalCups} 杯｜總計 NT$${summary.grandTotal}）`,
+    ...summary.consolidatedLines.map(
+      (line, i) =>
+        `${i + 1}. ${line.drinkName} (${formatCustomization(line)})${line.note ? ` [${line.note}]` : ''} × ${line.totalQty} 杯，每杯 $${line.unitPrice}`,
+    ),
+  ];
+  return lines.join('\n');
 }
 
 export function buildLineInviteText(params: {
