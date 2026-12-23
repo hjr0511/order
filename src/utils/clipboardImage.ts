@@ -13,22 +13,31 @@ function isImageFile(file: File | null | undefined): file is File {
   return Boolean(file && file.type.startsWith('image/'));
 }
 
-export function imageFileFromClipboard(data: ClipboardImageSource | null | undefined): File | null {
-  if (!data) return null;
+export function imageFilesFromClipboard(data: ClipboardImageSource | null | undefined): File[] {
+  if (!data) return [];
+
+  const found: File[] = [];
+  const seen = new Set<File>();
+  const add = (file: File | null | undefined) => {
+    if (!isImageFile(file) || seen.has(file)) return;
+    seen.add(file);
+    found.push(file);
+  };
 
   if (data.files) {
-    for (const file of Array.from(data.files)) {
-      if (isImageFile(file)) return file;
-    }
+    for (const file of Array.from(data.files)) add(file);
   }
 
-  if (data.items) {
+  if (found.length === 0 && data.items) {
     for (const item of Array.from(data.items)) {
       if (item.kind !== 'file' || !item.type.startsWith('image/')) continue;
-      const file = item.getAsFile();
-      if (isImageFile(file)) return file;
+      add(item.getAsFile());
     }
   }
 
-  return null;
+  return found;
+}
+
+export function imageFileFromClipboard(data: ClipboardImageSource | null | undefined): File | null {
+  return imageFilesFromClipboard(data)[0] || null;
 }

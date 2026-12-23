@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import type { MenuData, MenuItem, MenuKind } from '../types';
 import { scanMenuImage } from '../services/clientMenuScan';
-import { imageFileFromClipboard } from '../utils/clipboardImage';
+import { imageFilesFromClipboard } from '../utils/clipboardImage';
+import { MAX_MENU_SCAN_IMAGES, mergeScannedMenus } from '../utils/mergeMenus';
 import { formatItemPrice, itemSizes } from '../utils/menuSizes';
 import { applyMenuKind, itemKindOf, menuKindOf } from '../utils/menuKind';
 
@@ -79,7 +80,8 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const albumInputRef = useRef<HTMLInputElement>(null);
 
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const [mergedPageCount, setMergedPageCount] = useState(0);
   const [scanning, setScanning] = useState(false);
   const [scanMessage, setScanMessage] = useState('正在辨識所有品項與價格...');
   const [error, setError] = useState<string | null>(null);
@@ -90,26 +92,79 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
   const [newItemPriceM, setNewItemPriceM] = useState('50');
   const [newItemPriceL, setNewItemPriceL] = useState('60');
 
-  const handleFileSelected = async (file: File | undefined) => {
-    if (!file) return;
-    setError(null);
+  const handleFilesSelected = async (
+    fileList: FileList | File[] | null | undefined,
+    baseMenu: MenuData | null = null,
+  ) => {
+    const files = Array.from(fileList || []).filter((file) => file.type.startsWith('image/'));
+    if (files.length === 0) return;
+
+    const remaining = baseMenu ? Math.max(0, MAX_MENU_SCAN_IMAGES - mergedPageCount) : MAX_MENU_SCAN_IMAGES;
+    const selected = files.slice(0, remaining);
+    const notices: string[] = [];
+    if (files.length > selected.length) {
+      notices.push(`一次最多辨識 ${MAX_MENU_SCAN_IMAGES} 張菜單照片，已先處理前 ${selected.length} 張。`);
+    }
+    if (selected.length === 0) {
+      setError(`一次最多合併 ${MAX_MENU_SCAN_IMAGES} 張菜單照片。`);
+      return;
+    }
+    setError(notices[0] || null);
     setScanning(true);
-    setDraftMenu(null);
-    setScanMessage('正在辨識所有品項與價格...');
+    if (!baseMenu) {
+      setDraftMenu(null);
+      setPreviewUrls([]);
+      setMergedPageCount(0);
+    }
+    setScanMessage(selected.length > 1 ? `正在辨識第 1 / ${selected.length} 張菜單...` : '正在辨識所有品項與價格...');
+
+    const scanned: MenuData[] = baseMenu ? [baseMenu] : [];
+    const failedPages: number[] = [];
+    const previews: string[] = baseMenu ? [...previewUrls] : [];
 
     try {
-      const { base64, mimeType, previewUrl: url } = await compressImageToBase64(file);
-      setPreviewUrl(url);
+      for (let index = 0; index < selected.length; index += 1) {
+        const page = index + 1;
+        setScanMessage(
+          selected.length > 1
+            ? `正在辨識第 ${page} / ${selected.length} 張菜單...`
+            : '正在辨識所有品項與價格...',
+        );
+        try {
+          const { base64, mimeType, previewUrl } = await compressImageToBase64(selected[index]);
+          previews.push(previewUrl);
+          setPreviewUrls([...previews]);
+          const data = await scanMenuImage({
+            imageBase64: base64,
+            mimeType,
+            previewUrl,
+            onProgress: (progress) => {
+              setScanMessage(
+                selected.length > 1
+                  ? `第 ${page} / ${selected.length} 張：${progress.message}`
+                  : progress.message,
+              );
+            },
+          });
+          scanned.push(data);
+        } catch {
+          failedPages.push(page);
+        }
+      }
 
-      const data = await scanMenuImage({
-        imageBase64: base64,
-        mimeType,
-        previewUrl: url,
-        onProgress: (progress) => setScanMessage(progress.message),
-      });
+      const newPages = scanned.length - (baseMenu ? 1 : 0);
+      if (newPages === 0) {
+        throw new Error('照片中未偵測到有效的品項，請拉近拍攝菜單文字後再試。');
+      }
 
+      const data = mergeScannedMenus(scanned);
       setDraftMenu(data);
+      setMergedPageCount((baseMenu ? mergedPageCount : 0) + newPages);
       setNewItemCategory((data.categories && data.categories[0]) || (data.menuKind === 'meal' ? '餐點' : '招牌飲品'));
+      if (failedPages.length > 0) {
+        notices.push(`第 ${failedPages.join('、')} 張沒有辨識出品項，已先合併其餘成功的照片。`);
+      }
+      setError(notices.length > 0 ? notices.join(' ') : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : '無法解析菜單，請稍後再試。');
     } finally {
@@ -117,19 +172,35 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
     }
   };
 
-  const handleFileSelectedRef = useRef(handleFileSelected);
-  handleFileSelectedRef.current = handleFileSelected;
+  const handleFilesSelectedRef = useRef(handleFilesSelected);
+  handleFilesSelectedRef.current = handleFilesSelected;
   const scanningRef = useRef(scanning);
   scanningRef.current = scanning;
+  const draftMenuRef = useRef(draftMenu);
+  draftMenuRef.current = draftMenu;
+
+  const mergeNextRef = useRef(false);
+
+  const startScan = (fileList: FileList | File[] | null | undefined, mergeIntoDraft = false) => {
+    const baseMenu = mergeIntoDraft ? draftMenuRef.current : null;
+    if (baseMenu && mergedPageCount >= MAX_MENU_SCAN_IMAGES) {
+      setError(`一次最多合併 ${MAX_MENU_SCAN_IMAGES} 張菜單照片。`);
+      return;
+    }
+    void handleFilesSelectedRef.current(fileList, baseMenu);
+  };
+
+  const startScanRef = useRef(startScan);
+  startScanRef.current = startScan;
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      const image = imageFileFromClipboard(event.clipboardData);
-      if (!image) return;
+      const images = imageFilesFromClipboard(event.clipboardData);
+      if (images.length === 0) return;
 
       event.preventDefault();
       if (scanningRef.current) return;
-      void handleFileSelectedRef.current(image);
+      startScanRef.current(images, Boolean(draftMenuRef.current));
     };
 
     window.addEventListener('paste', onPaste);
@@ -203,7 +274,8 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
         capture="environment"
         className="hidden"
         onChange={(e) => {
-          handleFileSelected(e.target.files?.[0]);
+          startScan(e.target.files, mergeNextRef.current);
+          mergeNextRef.current = false;
           e.target.value = '';
         }}
       />
@@ -211,9 +283,11 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
         ref={albumInputRef}
         type="file"
         accept="image/*"
+        multiple
         className="hidden"
         onChange={(e) => {
-          handleFileSelected(e.target.files?.[0]);
+          startScan(e.target.files, mergeNextRef.current);
+          mergeNextRef.current = false;
           e.target.value = '';
         }}
       />
@@ -228,7 +302,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
             拍下飲料或餐點菜單，秒速轉成揪團點單
           </h2>
           <p className="text-sm text-[#5F6761] mt-2 leading-relaxed">
-            直接拍攝紙本菜單、上傳價目表截圖，或在電腦用 Win+Shift+S 截圖後按 Ctrl+V。系統會辨識店名、分類與價格；辨識後可手動切換飲料或餐點，再套用給全團朋友點選。
+            直接拍攝紙本菜單、從相簿一次選最多 4 張價目表，或在電腦用 Win+Shift+S 截圖後按 Ctrl+V。多張照片會合成同一份菜單；辨識後可手動切換飲料或餐點，再套用給全團朋友點選。
           </p>
         </div>
 
@@ -256,24 +330,29 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
             className="min-h-[56px] px-5 py-3.5 rounded-2xl border border-[#D8D5CE] bg-[#FAF9F6] text-[#1A1D1B] text-sm font-semibold flex items-center justify-center gap-2.5 hover:bg-[#F1EFEA] active:scale-[0.98] transition-all disabled:opacity-60"
           >
             <ImagePlus className="w-5 h-5 shrink-0" />
-            <span>從相簿上傳價目表</span>
+            <span>從相簿上傳價目表（最多 4 張）</span>
           </button>
         </div>
 
         <p className="mt-3 flex items-start gap-2 text-xs text-[#5F6761] leading-relaxed">
           <ClipboardPaste className="w-4 h-4 shrink-0 mt-0.5 text-[#1D6B4A]" />
-          <span>電腦可按 Win+Shift+S 截下菜單，再按 Ctrl+V 直接貼上辨識，不必先存檔。</span>
+          <span>電腦可按 Win+Shift+S 截下菜單，再按 Ctrl+V 直接貼上辨識。若剪貼簿有多張圖，會一起合成同一份菜單。</span>
         </p>
 
         {/* Scanning State */}
         {scanning && (
           <div className="mt-6 p-6 rounded-2xl bg-[#F8F7F4] border border-[#E7E5E0] flex flex-col sm:flex-row items-center gap-5">
-            {previewUrl && (
-              <img
-                src={previewUrl}
-                alt="掃描中的菜單預覽"
-                className="w-24 h-24 rounded-xl object-cover border border-[#E7E5E0] shrink-0"
-              />
+            {previewUrls.length > 0 && (
+              <div className="flex items-center gap-2 shrink-0">
+                {previewUrls.map((url, index) => (
+                  <img
+                    key={`${url.slice(0, 24)}-${index}`}
+                    src={url}
+                    alt={`掃描中的菜單預覽 ${index + 1}`}
+                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border border-[#E7E5E0]"
+                  />
+                ))}
+              </div>
             )}
             <div className="flex-1 text-center sm:text-left">
               <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#1D6B4A]">
@@ -303,11 +382,24 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
             <div>
               <p className="text-xs text-[#1D6B4A] font-medium mb-1">
                 辨識完成 · 共擷取 {draftMenu.items.length} 款品項
+                {mergedPageCount > 1 ? ` · 已合併 ${mergedPageCount} 張照片` : ''}
               </p>
               <h3 className="text-xl font-bold text-[#1A1D1B]">
                 確認並微調菜單品項
               </h3>
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={scanning || mergedPageCount >= MAX_MENU_SCAN_IMAGES}
+              onClick={() => {
+                mergeNextRef.current = true;
+                albumInputRef.current?.click();
+              }}
+              className="min-h-[48px] px-4 rounded-xl border border-[#D8D5CE] bg-white text-[#1A1D1B] text-sm font-semibold hover:bg-[#F1EFEA] transition-colors disabled:opacity-50"
+            >
+              再加入菜單照片
+            </button>
             <button
               type="button"
               disabled={applying || draftMenu.items.length === 0 || (isRoomActive && !canEditRoomMenu)}
@@ -317,6 +409,7 @@ export const MenuScannerView: React.FC<MenuScannerViewProps> = ({
               <Check className="w-4 h-4" />
               <span>{applying ? '套用中...' : '套用此菜單開始點餐'}</span>
             </button>
+            </div>
           </div>
 
           {/* Shop Info Inputs */}

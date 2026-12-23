@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { imageFileFromClipboard } from './clipboardImage';
+import { imageFileFromClipboard, imageFilesFromClipboard } from './clipboardImage';
 
 function imageFile(name: string, type = 'image/png'): File {
   return new File([new Uint8Array([1, 2, 3])], name, { type });
@@ -28,6 +28,17 @@ describe('imageFileFromClipboard', () => {
     });
 
     assert.equal(found, screenshot);
+  });
+
+  it('returns every pasted menu image', () => {
+    const first = imageFile('page-1.png');
+    const second = imageFile('page-2.jpg', 'image/jpeg');
+    const found = imageFilesFromClipboard({
+      files: [first, new File(['note'], 'note.txt', { type: 'text/plain' }), second],
+      items: [],
+    });
+
+    assert.deepEqual(found, [first, second]);
   });
 
   it('returns null when the clipboard has no image', () => {
