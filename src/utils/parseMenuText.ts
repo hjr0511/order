@@ -1,8 +1,38 @@
-import type { MenuData, MenuItem, ToppingOption } from '../types';
+import type { DrinkSize, MenuData, MenuItem, ToppingOption } from '../types';
 import { normalizeMenuData } from './normalizeMenuData';
 
 const COLD_ONLY_HINTS = ['冰沙', '氣泡', '多多', '冰茶', '鮮果', '果昔', '思慕昔', '果茶', '果韻', '葡萄柚', '檸檬'];
 const TOPPING_HEADERS = ['加料', '配料', '佐料', ' topping', 'toppings'];
+const SUGAR_TOKENS = ['一分糖', '七分糖', '五分糖', '三分糖', '正常糖', '全糖', '少糖', '半糖', '微糖', '無糖', '七分', '五分', '三分', '一分'];
+const ICE_TOKENS = ['完全去冰', '正常冰', '少冰', '微冰', '去冰', '常溫', '多冰', '正常', '溫', '熱'];
+
+function extractKnownOptions(line: string, tokens: string[]): string[] {
+  const ordered = [...tokens].sort((a, b) => b.length - a.length);
+  const found: string[] = [];
+  let index = 0;
+  while (index < line.length) {
+    const match = ordered.find((token) => line.startsWith(token, index));
+    if (!match) {
+      index += 1;
+      continue;
+    }
+    if (!found.includes(match)) found.push(match);
+    index += match.length;
+  }
+  return found;
+}
+
+function readSweetnessAndIce(line: string): { sugarOptions: string[]; iceOptions: string[] } | null {
+  const sugarOptions = extractKnownOptions(line.replace(/二分/g, '三分'), SUGAR_TOKENS);
+  const iceOptions = extractKnownOptions(line, ICE_TOKENS);
+  const hasSugar = /甜度|糖度/.test(line) || sugarOptions.length >= 3;
+  const hasIce = /冰量|冰塊|冰度/.test(line) || iceOptions.length >= 3;
+  if (!hasSugar && !hasIce) return null;
+  return {
+    sugarOptions: hasSugar ? sugarOptions : [],
+    iceOptions: hasIce ? iceOptions : [],
+  };
+}
 const CATEGORY_HINTS = ['系列', '類', '茶', '奶', '特調', '拿鐵', '純茶', '鮮奶', '咖啡'];
 const NOISE_HINTS = [
   '價目',
@@ -49,7 +79,7 @@ function looksLikeNoise(line: string): boolean {
 }
 
 function looksLikeShopName(line: string): boolean {
-  return /店|製茶|茶飲|手搖|茶坊|茶所/.test(line);
+  return /店|舖|坊|堂|館|製茶|茶飲|手搖|茶坊|茶所|喫茶/.test(line);
 }
 
 function looksLikeCategory(line: string): boolean {
@@ -64,8 +94,26 @@ function looksLikeToppingHeader(line: string): boolean {
   return TOPPING_HEADERS.some((hint) => compact.includes(hint.replace(/\s+/g, '')));
 }
 
+function sizesFromMarker(text: string): DrinkSize[] | null {
+  const compact = text.replace(/\s+/g, '').toUpperCase();
+  if (compact === 'M' || compact === '中杯') return ['M'];
+  if (compact === 'L' || compact === '大杯') return ['L'];
+  if (compact === 'ML' || compact === 'M/L' || compact === 'M、L' || compact === '中杯大杯' || compact === '中大杯') {
+    return ['M', 'L'];
+  }
+  return null;
+}
+
+function splitCategoryAndSizes(line: string): { name: string; sizes: DrinkSize[] | null } {
+  const match = line.match(/^(.*?)(?:\s+)?(M\s*\/\s*L|M\s*L|ML|中杯\s*大杯|中大杯|中杯|大杯|M|L)$/i);
+  if (!match || !match[1].trim()) {
+    return { name: line, sizes: sizesFromMarker(line) };
+  }
+  return { name: match[1].trim(), sizes: sizesFromMarker(match[2]) };
+}
+
 function parsePrices(line: string): { name: string; prices: number[] } | null {
-  const pair = line.match(/^(.*?)(\d{2,3})\s*[\/／]\s*(\d{2,3})\s*元?$/);
+  const pair = line.match(/^(.*?)(\d{2,3})\s*[\/／:：]\s*(\d{2,3})\s*元?$/);
   if (pair) {
     return { name: pair[1].trim(), prices: [Number(pair[2]), Number(pair[3])] };
   }
@@ -106,10 +154,13 @@ export function parseMenuText(ocrText: string): MenuData {
   let shopName = '';
   let shopPhone = extractPhone(ocrText);
   let currentCategory = '招牌飲品';
+  let currentSizes: DrinkSize[] | null = null;
   let inToppings = false;
   const categories: string[] = [];
   const items: MenuItem[] = [];
   const toppings: ToppingOption[] = [];
+  const sugarOptions: string[] = [];
+  const iceOptions: string[] = [];
 
   for (const line of lines) {
     if (!shopPhone) {
@@ -118,6 +169,24 @@ export function parseMenuText(ocrText: string): MenuData {
 
     if (looksLikeToppingHeader(line)) {
       inToppings = true;
+      currentSizes = null;
+      continue;
+    }
+
+    const customization = readSweetnessAndIce(line);
+    if (customization) {
+      for (const option of customization.sugarOptions) {
+        if (!sugarOptions.includes(option)) sugarOptions.push(option);
+      }
+      for (const option of customization.iceOptions) {
+        if (!iceOptions.includes(option)) iceOptions.push(option);
+      }
+      continue;
+    }
+
+    const markerSizes = sizesFromMarker(line);
+    if (markerSizes && !/\d/.test(line)) {
+      currentSizes = markerSizes;
       continue;
     }
 
@@ -125,6 +194,8 @@ export function parseMenuText(ocrText: string): MenuData {
     if (parsed) {
       const name = cleanItemName(parsed.name);
       if (!name || name.length < 2) continue;
+      const singlePrice = parsed.prices.length === 1;
+      const markedSizes = singlePrice ? currentSizes : (['M', 'L'] as DrinkSize[]);
       const priceM = parsed.prices[0];
       const priceL = parsed.prices[1] ?? parsed.prices[0];
       const toppingLike =
@@ -148,6 +219,7 @@ export function parseMenuText(ocrText: string): MenuData {
         category: currentCategory,
         priceM,
         priceL: Math.max(priceM, priceL),
+        ...(markedSizes ? { sizes: markedSizes } : {}),
         description: '',
         allowHot: allowHotDrink(name, currentCategory),
         popular: /★|☆|推薦|招牌/.test(line),
@@ -160,8 +232,10 @@ export function parseMenuText(ocrText: string): MenuData {
       continue;
     }
 
-    if (looksLikeCategory(line)) {
-      currentCategory = line.slice(0, 30);
+    const categoryLine = splitCategoryAndSizes(line);
+    if (looksLikeCategory(categoryLine.name) || (categoryLine.sizes && categoryLine.name.length >= 2 && categoryLine.name.length <= 12 && !/\d/.test(categoryLine.name))) {
+      currentCategory = categoryLine.name.slice(0, 30);
+      currentSizes = categoryLine.sizes;
       inToppings = false;
       if (!categories.includes(currentCategory)) {
         categories.push(currentCategory);
@@ -180,5 +254,7 @@ export function parseMenuText(ocrText: string): MenuData {
     categories: categories.length > 0 ? categories : ['招牌飲品'],
     items,
     toppings,
+    sugarOptions,
+    iceOptions,
   });
 }

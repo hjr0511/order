@@ -44,6 +44,7 @@ import type {
   UserProfile,
 } from './types';
 import { calculateGroupBill, type PersonBill } from './utils/splitBilling';
+import { formatItemPrice } from './utils/menuSizes';
 import {
   addDrinkOrder,
   createGroupRoom,
@@ -249,6 +250,8 @@ export default function App() {
           categories: Array.isArray(d.categories) ? d.categories : [],
           items: Array.isArray(d.items) ? d.items : [],
           toppings: Array.isArray(d.toppings) ? d.toppings : [],
+          sugarOptions: Array.isArray(d.sugarOptions) ? d.sugarOptions : undefined,
+          iceOptions: Array.isArray(d.iceOptions) ? d.iceOptions : undefined,
         });
       },
       (err) => handleFirestoreError(err, OperationType.GET, menuPath),
@@ -886,9 +889,7 @@ export default function App() {
                             )}
                             <div className="mt-2 flex items-center justify-between gap-2">
                               <span className="font-num text-sm font-bold text-[#1A1D1B]">
-                                {item.priceM === item.priceL
-                                  ? `NT$${item.priceL}`
-                                  : `M $${item.priceM} · L $${item.priceL}`}
+                                {formatItemPrice(item)}
                               </span>
                               <span className="w-8 h-8 rounded-lg bg-[#1D6B4A]/10 text-[#1D6B4A] group-hover:bg-[#1D6B4A] group-hover:text-white flex items-center justify-center transition-colors shrink-0">
                                 <Plus className="w-4 h-4" />
@@ -1037,6 +1038,8 @@ export default function App() {
         <DrinkCustomizeSheet
           item={customizingItem}
           toppings={currentMenu.toppings}
+          sugarOptions={currentMenu.sugarOptions}
+          iceOptions={currentMenu.iceOptions}
           defaultOrdererName={user?.displayName || '我'}
           quickOrdererNames={quickOrdererNames}
           onClose={() => setCustomizingItem(null)}

@@ -8,7 +8,7 @@ export type ScanProgress = {
 };
 
 const MENU_SCAN_PROMPT =
-  '你是專精台灣手搖飲料菜單辨識的助手。請完整讀取這張菜單圖片，提取店家名稱、電話、分類、所有飲料品項與中杯/大杯價格，以及加料。所有文字一律使用繁體中文，價格必須是新台幣整數。不要遺漏菜單上的品項，也不要捏造不存在的飲料。若只有單一價格，priceM 與 priceL 都填該價格。若菜單沒有加料，toppings 回傳空陣列。';
+  '你是專精台灣手搖飲料菜單辨識的助手。請完整讀取這張菜單圖片，提取店家名稱、電話、分類、所有飲料品項、杯型與價格，以及加料。所有文字一律使用繁體中文，價格必須是新台幣整數。不要遺漏菜單上的品項，也不要捏造不存在的飲料或杯型。請看分類標題或品項旁的 M、L、中杯、大杯標示：若該分類或品項只有大杯，sizes 填 ["L"]，priceL 填菜單價格，priceM 填相同價格；若只有中杯，sizes 填 ["M"]，priceM 填菜單價格，priceL 填相同價格；若同時有中杯與大杯，sizes 填 ["M","L"]。像 50:65、50/65 這種兩個價格，前者是中杯、後者是大杯。若分類標了 M 與 L 但只印一個價格，兩個杯型都提供且同價。若菜單完全沒有杯型標示且只有一個價格，sizes 填 ["M","L"]，兩個價格都填該價格。若菜單沒有加料，toppings 回傳空陣列。sugarOptions 填菜單印出的甜度原文，例如全糖、七分、五分、三分、無糖，不要改寫成正常糖或半糖。iceOptions 填菜單印出的冰量原文，例如正常、少冰、微冰、去冰。菜單沒寫甜度或冰量時，該陣列留空。品項標示可做熱飲時 allowHot 為 true，標示限冰飲或只能做冰的為 false。';
 
 async function scanMenuViaApi(
   imageBase64: string,
@@ -75,11 +75,12 @@ async function scanMenuViaFirebaseAi(
                 category: Schema.string(),
                 priceM: Schema.integer(),
                 priceL: Schema.integer(),
+                sizes: Schema.array({ items: Schema.string() }),
                 description: Schema.string(),
                 allowHot: Schema.boolean(),
                 popular: Schema.boolean(),
               },
-              optionalProperties: ['description', 'allowHot', 'popular', 'priceL'],
+              optionalProperties: ['description', 'allowHot', 'popular', 'priceL', 'sizes'],
             }),
           }),
           toppings: Schema.array({
@@ -90,8 +91,10 @@ async function scanMenuViaFirebaseAi(
               },
             }),
           }),
+          sugarOptions: Schema.array({ items: Schema.string() }),
+          iceOptions: Schema.array({ items: Schema.string() }),
         },
-        optionalProperties: ['shopPhone', 'categories', 'toppings'],
+        optionalProperties: ['shopPhone', 'categories', 'toppings', 'sugarOptions', 'iceOptions'],
       }),
     },
   });
@@ -165,9 +168,13 @@ async function scanMenuViaOcr(
       tessedit_pageseg_mode: tesseract.PSM.SINGLE_BLOCK,
       preserve_interword_spaces: '1',
     });
-    const prepared = await preprocessForOcr(previewUrl);
-    const result = await worker.recognize(prepared);
-    const menu = parseMenuText(result.data.text || '');
+    const original = await worker.recognize(previewUrl);
+    let menu = parseMenuText(original.data.text || '');
+    if (menu.items.length === 0) {
+      const prepared = await preprocessForOcr(previewUrl);
+      const enhanced = await worker.recognize(prepared);
+      menu = parseMenuText(enhanced.data.text || '');
+    }
     if (menu.items.length === 0) {
       throw new Error('照片中未偵測到有效的飲料品項，請拉近拍攝菜單文字後再試。');
     }
