@@ -41,12 +41,6 @@ const MEAL_ITEM_HINTS = [
   '炒麵',
   '湯麵',
   '粥',
-  '甜點',
-  '蛋糕',
-  '鬆餅',
-  '巴斯克',
-  '蔬食',
-  '小點',
 ];
 
 const DRINK_ITEM_HINTS = [
@@ -74,10 +68,6 @@ const DRINK_ITEM_HINTS = [
   '氣泡',
   '冬瓜',
   '優酪',
-  '果汁',
-  '汽泡',
-  '蘇打',
-  '冰淇淋',
 ];
 
 export function menuKindOf(menu: Pick<MenuData, 'menuKind'> | null | undefined): MenuKind {

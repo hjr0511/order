@@ -37,7 +37,7 @@ const menuSchema = {
     },
     menuKind: {
       type: 'string',
-      description: '主要以飲料為主填 drink；主要以餐點為主填 meal。混合菜單仍要依品項的 kind 正確區分。',
+      description: '飲料菜單填 drink，便當或一般餐廳填 meal',
     },
     categories: {
       type: 'array',
@@ -51,7 +51,6 @@ const menuSchema = {
         properties: {
           name: { type: 'string', description: '品項名稱（繁體中文）' },
           category: { type: 'string', description: '所屬分類，需對應 categories 其中一項' },
-          kind: { type: 'string', description: '飲料填 drink，餐點、甜點、小點、麵飯湯品填 meal' },
           priceM: { type: 'number', description: '中杯價格，或餐點的單一價格（新台幣整數）' },
           priceL: { type: 'number', description: '大杯價格；餐點或只有中杯時與 priceM 相同' },
           sizes: {
@@ -63,7 +62,7 @@ const menuSchema = {
           allowHot: { type: 'boolean', description: '飲料是否可做熱飲；餐點填 false' },
           popular: { type: 'boolean', description: '是否為菜單標示推薦、招牌或星號品項' },
         },
-        required: ['name', 'category', 'kind', 'priceM', 'priceL', 'description', 'allowHot', 'popular'],
+        required: ['name', 'category', 'priceM', 'priceL', 'description', 'allowHot', 'popular'],
       },
       description: '從菜單辨識出的所有品項（最多 80 項）',
     },
@@ -123,7 +122,7 @@ app.post('/api/scan-menu', async (req, res) => {
     const interaction = await ai.interactions.create({
       model: 'gemini-helium',
       system_instruction:
-        '你是辨識台灣菜單的 OCR 專家。菜單可能是飲料、便當、一般餐廳，也可能是飲料與餐點混合的一整份菜單。請精確辨識每一個品項的名稱、分類、類型與價格，不要漏讀左欄、右欄、分欄、甜點或加購區。所有文字一律輸出繁體中文，價格必須為新台幣正整數，不要把分類標題、說明文字或加購價誤讀成品項。每個 items 品項都要填 kind：飲料、咖啡、果汁、氣泡飲、茶類填 drink；飯、麵、燉飯、便當、三明治、沙拉、小點、甜點、濃湯填 meal。飲料依 M、L 標示判斷 sizes；餐點不要填 sizes，priceM 與 priceL 都填該品項價格。混合菜單不得因其中餐點就把飲料品項也改成餐點。加購區只能填 toppings；「燕麥奶 +20」不是套餐品項。50:65 或 50/65 表示中杯 50、大杯 65。sugarOptions 與 iceOptions 必須使用菜單印出的原文；沒寫就留空。菜單沒有加料時 toppings 回傳空陣列。若同一行寫成「燉飯 / 義大利麵」且只有一個價格，請拆成兩個品項，兩個價格都填該行價格。',
+        '你是辨識台灣菜單的 OCR 專家。菜單可能是手搖飲料，也可能是便當或一般餐廳。請精確辨識每一個品項的名稱、分類與價格，以及加料或加點。所有文字一律輸出繁體中文，價格必須為新台幣正整數。不要遺漏項目，也不要捏造品項、杯型、甜度、冰量或加料。menuKind：飲料店填 drink，便當或一般餐廳填 meal。飲料依 M、L 標示判斷 sizes；餐點不要填 sizes，priceM 與 priceL 都填該品項價格。便當店若另賣茶飲，那些品項仍依飲料規則。50:65 或 50/65 表示中杯 50、大杯 65。sugarOptions 與 iceOptions 必須使用菜單印出的原文；沒寫就留空。菜單沒有加料時 toppings 回傳空陣列。若同一行寫成「燉飯 / 義大利麵」且只有一個價格，請拆成兩個品項，兩個價格都填該行價格。',
       input: [
         {
           type: 'image',

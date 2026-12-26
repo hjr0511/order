@@ -67,24 +67,4 @@ describe('mergeScannedMenus', () => {
     });
     assert.equal(mergeScannedMenus([only]), only);
   });
-
-  it('preserves drink and meal item types in a mixed menu', () => {
-    const merged = mergeScannedMenus([
-      menu({
-        shopName: '混合餐廳',
-        menuKind: 'meal',
-        categories: ['咖啡'],
-        items: [{ id: 'coffee', name: '美式咖啡', category: '咖啡', priceM: 110, priceL: 110, sizes: ['M', 'L'], description: '', allowHot: true, popular: false, kind: 'drink' }],
-      }),
-      menu({
-        shopName: '混合餐廳',
-        menuKind: 'meal',
-        categories: ['義大利麵'],
-        items: [{ id: 'pasta', name: '青醬義大利麵', category: '義大利麵', priceM: 280, priceL: 280, description: '', allowHot: false, popular: false, kind: 'meal' }],
-      }),
-    ]);
-
-    assert.equal(merged.items.find((item) => item.name === '美式咖啡')?.kind, 'drink');
-    assert.equal(merged.items.find((item) => item.name === '青醬義大利麵')?.kind, 'meal');
-  });
 });

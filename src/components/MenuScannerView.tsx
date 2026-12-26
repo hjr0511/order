@@ -38,7 +38,7 @@ async function compressImageToBase64(file: File): Promise<{ base64: string; mime
         });
       };
       img.onload = () => {
-        const maxSide = 2400;
+        const maxSide = 1600;
         let { width, height } = img;
         if (width > maxSide || height > maxSide) {
           if (width > height) {
