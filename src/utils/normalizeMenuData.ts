@@ -78,7 +78,12 @@ function looksLikeScanNoiseName(name: string): boolean {
   const compact = name.trim();
   if (!compact) return true;
   if (/^[A-Za-z]{1,2}$/.test(compact)) return true;
-  if (/^[A-Za-z]+$/.test(compact) && compact.length === 1) return true;
+  if (/^\[[^\]]+\]$/.test(compact)) return true;
+  if (!/[\u3400-\u9fff]/.test(compact)) {
+    const recognized = /^(Oat ?Milk|Milk Tea|Milktea|Coffee|Tea|Latte|Soda)$/i.test(compact);
+    if (!recognized) return true;
+  }
+  if (/^(HLEARM|HERADE|ERO\/MPC)$/i.test(compact)) return true;
   return false;
 }
 
