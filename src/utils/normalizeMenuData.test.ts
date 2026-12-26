@@ -145,6 +145,19 @@ describe('normalizeMenuData', () => {
     assert.deepEqual(menu.items.map((item) => item.name), ['Honey Milk Tea', 'Lemon Black Tea']);
   });
 
+  it('repairs garbled names from Chinese descriptions', () => {
+    const menu = normalizeMenuData({
+      shopName: '50嵐',
+      items: [
+        { name: 'HESRAR', category: '找拿鐵', kind: 'drink', description: '紅茶瑪奇朵', priceM: 60, priceL: 60, sizes: ['M', 'L'] },
+        { name: 'ER/BFL', category: '找奶茶', kind: 'drink', description: '珍珠奶綠', priceM: 50, priceL: 50, sizes: ['M'] },
+        { name: 'HLRRDE', category: '找拿鐵', kind: 'drink', description: 'BRw/m/ · 可熱飲 · M $50', priceM: 50, priceL: 50, sizes: ['M'] },
+      ],
+    });
+
+    assert.deepEqual(menu.items.map((item) => item.name), ['紅茶瑪奇朵', '珍珠奶綠']);
+  });
+
   it('supports at least 160 scanned menu items', () => {
     const menu = normalizeMenuData({
       shopName: '大型菜單',

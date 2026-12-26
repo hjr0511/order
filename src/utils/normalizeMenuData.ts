@@ -79,10 +79,22 @@ function looksLikeScanNoiseName(name: string): boolean {
   if (!compact) return true;
   if (/^[A-Za-z]{1,2}$/.test(compact)) return true;
   if (/^\[[^\]]+\]$/.test(compact)) return true;
-  if (/^(HLEARM|HERADE|ERO\/MPC|HERADE|HLEAM)$/i.test(compact)) return true;
+  if (/^(HLEARM|HERADE|ERO\/MPC|HERADE|HLEAM|HESRAR|HLRRDE|ER\/BFL)$/i.test(compact)) return true;
+  if (/^[A-Z]{3,12}(?:\/[A-Z]{2,12})?$/.test(compact) && !/\s/.test(compact)) return true;
   if (/^[A-Za-z][A-Za-z .'/_-]{5,59}$/.test(compact)) return false;
   if (!/[\u3400-\u9fff]/.test(compact) && compact.length < 3) return true;
   return false;
+}
+
+function repairNameFromDescription(name: string, description: unknown): string {
+  if (!looksLikeScanNoiseName(name)) return name;
+  const text = String(description || '').trim();
+  const cjkRuns = text.match(/[\u3400-\u9fff][\u3400-\u9fff·．、()（）\w\s]{1,30}/g);
+  if (!cjkRuns) return name;
+  const repaired = cjkRuns
+    .map((entry) => entry.replace(/\b(?:M|L|NT)\b/g, '').replace(/可熱飲|可冷飲/g, '').trim())
+    .find((entry) => entry.length >= 2 && entry.length <= 30);
+  return repaired || name;
 }
 
 export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): MenuData {
@@ -94,7 +106,8 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
     .flatMap((item, idx) => {
       const prices = normalizeItemPrices(item);
       if (!prices) return [];
-      const name = normalizeScanItemName(item.name);
+      const scannedName = normalizeScanItemName(item.name);
+      const name = repairNameFromDescription(scannedName, item.description);
       if (!name || looksLikeScanNoiseName(name)) return [];
       const category = String(item.category || '招牌飲品').trim().slice(0, 30) || '招牌飲品';
       if (looksLikeScannedTopping(name, category, prices.priceM)) {
