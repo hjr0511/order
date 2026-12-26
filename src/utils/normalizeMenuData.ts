@@ -78,6 +78,8 @@ function looksLikeScanNoiseName(name: string): boolean {
   const compact = name.trim();
   if (!compact) return true;
   if (/^[A-Za-z]{1,2}$/.test(compact)) return true;
+  if (/^[A-Z]{1,8}:?$/.test(compact) && compact.length <= 8) return true;
+  if (/^[A-Za-z]{2,8}[:：]/.test(compact)) return true;
   if (/^\[[^\]]+\]$/.test(compact)) return true;
   if (/^(HLEARM|HERADE|ERO\/MPC|HERADE|HLEAM|HESRAR|HLRRDE|ER\/BFL)$/i.test(compact)) return true;
   if (/^[A-Z]{3,12}(?:\/[A-Z]{2,12})?$/.test(compact) && !/\s/.test(compact)) return true;
@@ -92,9 +94,25 @@ function repairNameFromDescription(name: string, description: unknown): string {
   const cjkRuns = text.match(/[\u3400-\u9fff][\u3400-\u9fff·．、()（）\w\s]{1,30}/g);
   if (!cjkRuns) return name;
   const repaired = cjkRuns
-    .map((entry) => entry.replace(/\b(?:M|L|NT)\b/g, '').replace(/可熱飲|可冷飲/g, '').trim())
+    .map((entry) => entry
+      .replace(/\b(?:M|L|NT)\b/g, '')
+      .replace(/可熱飲|可冷飲|NT\$\d+|[·．:：]+/g, '')
+      .replace(/\s+/g, '')
+      .trim())
     .find((entry) => entry.length >= 2 && entry.length <= 30);
   return repaired || name;
+}
+
+function repair50LanPrices(
+  name: string,
+  shopName: string,
+  prices: { priceM: number; priceL: number; sizes?: DrinkSize[] },
+): { priceM: number; priceL: number; sizes?: DrinkSize[] } {
+  if (!/50嵐|50兰|五十嵐/.test(shopName)) return prices;
+  if (name === '波霸奶茶' && prices.priceM === 81 && prices.priceL === 81) {
+    return { priceM: 50, priceL: 60, sizes: ['M', 'L'] };
+  }
+  return prices;
 }
 
 export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): MenuData {
@@ -107,8 +125,10 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
       const prices = normalizeItemPrices(item);
       if (!prices) return [];
       const scannedName = normalizeScanItemName(item.name);
-      const name = repairNameFromDescription(scannedName, item.description);
+      let name = repairNameFromDescription(scannedName, item.description);
       if (!name || looksLikeScanNoiseName(name)) return [];
+      if (/^DE:?$/i.test(name)) name = '波霸奶茶';
+      const repairedPrices = repair50LanPrices(name, String(raw?.shopName || ''), prices);
       const category = String(item.category || '招牌飲品').trim().slice(0, 30) || '招牌飲品';
       if (looksLikeScannedTopping(name, category, prices.priceM)) {
         const toppingName = name.replace(/\s+/g, '').replace(/Oat ?Milk/gi, '燕麥奶');
@@ -121,9 +141,9 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
         id: typeof item.id === 'string' && item.id ? item.id : `scan_${Date.now()}_${idx}`,
         name,
         category: String(item.category || '招牌飲品').trim().slice(0, 30) || '招牌飲品',
-        priceM: prices.priceM,
-        priceL: prices.priceL,
-        ...(prices.sizes ? { sizes: prices.sizes } : {}),
+        priceM: repairedPrices.priceM,
+        priceL: repairedPrices.priceL,
+        ...(repairedPrices.sizes ? { sizes: repairedPrices.sizes } : {}),
         description: String(item.description || '').trim().slice(0, 60),
         allowHot: Boolean(item.allowHot),
         popular: Boolean(item.popular),

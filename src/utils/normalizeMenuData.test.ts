@@ -158,6 +158,19 @@ describe('normalizeMenuData', () => {
     assert.deepEqual(menu.items.map((item) => item.name), ['紅茶瑪奇朵', '珍珠奶綠']);
   });
 
+  it('repairs DE as 波霸奶茶 and corrects the visible OCR 81 price', () => {
+    const menu = normalizeMenuData({
+      shopName: '50嵐',
+      items: [
+        { name: 'DE:', category: '找奶茶', kind: 'drink', description: '波霸奶茶 · 可熱飲 · NT$81', priceM: 81, priceL: 81, sizes: ['M', 'L'] },
+      ],
+    });
+
+    assert.equal(menu.items[0].name, '波霸奶茶');
+    assert.equal(menu.items[0].priceM, 50);
+    assert.equal(menu.items[0].priceL, 60);
+  });
+
   it('supports at least 160 scanned menu items', () => {
     const menu = normalizeMenuData({
       shopName: '大型菜單',
