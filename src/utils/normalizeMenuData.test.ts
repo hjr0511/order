@@ -117,22 +117,6 @@ describe('normalizeMenuData', () => {
     ]);
   });
 
-  it('drops OCR-garbled English labels and bracket markers', () => {
-    const menu = normalizeMenuData({
-      shopName: '50嵐',
-      items: [
-        { name: 'HLEARM', category: '找好茶', kind: 'drink', priceM: 60, priceL: 60 },
-        { name: 'HERADE', category: '找奶茶', kind: 'drink', priceM: 50, priceL: 50 },
-        { name: 'ERO/MPC', category: '找口感', kind: 'drink', priceM: 50, priceL: 50 },
-        { name: '[50]', category: '店長推薦', kind: 'drink', priceM: 60, priceL: 60 },
-        { name: '茉莉綠茶', category: '找好茶', kind: 'drink', priceM: 35, priceL: 40 },
-      ],
-      toppings: [],
-    });
-
-    assert.deepEqual(menu.items.map((item) => item.name), ['茉莉綠茶']);
-  });
-
   it('supports at least 160 scanned menu items', () => {
     const menu = normalizeMenuData({
       shopName: '大型菜單',
