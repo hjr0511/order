@@ -1,6 +1,6 @@
 import type { MenuData, MenuItem, MenuKind, ToppingOption } from '../types';
 import { SCHEMA_LIMITS } from '../types';
-import { applyMenuKind, detectMenuKind, menuKindOf } from './menuKind';
+import { applyMenuKind, detectMenuKind } from './menuKind';
 
 export const MAX_MENU_SCAN_IMAGES = 4;
 
@@ -22,7 +22,10 @@ function pickShopPhone(menus: MenuData[]): string {
 }
 
 function mergedMenuKind(menus: MenuData[]): MenuKind {
-  if (menus.some((menu) => menuKindOf(menu) === 'meal')) return 'meal';
+  const explicitKinds = menus.flatMap((menu) => menu.items.map((item) => item.kind)).filter(Boolean);
+  const mealCount = explicitKinds.filter((kind) => kind === 'meal').length;
+  const drinkCount = explicitKinds.filter((kind) => kind === 'drink').length;
+  if (explicitKinds.length > 0) return mealCount >= drinkCount ? 'meal' : 'drink';
   return detectMenuKind({
     shopName: pickShopName(menus),
     categories: menus.flatMap((menu) => menu.categories),

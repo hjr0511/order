@@ -84,4 +84,18 @@ describe('normalizeMenuData', () => {
     assert.deepEqual(menu.sugarOptions, ['全糖', '七分', '五分', '三分', '無糖']);
     assert.deepEqual(menu.iceOptions, ['正常', '少冰', '微冰', '去冰']);
   });
+
+  it('preserves explicit mixed-item kinds', () => {
+    const menu = normalizeMenuData({
+      shopName: '混合餐廳',
+      menuKind: 'meal',
+      items: [
+        { name: '美式咖啡', category: '咖啡', kind: 'drink', priceM: 110, priceL: 110, sizes: ['M', 'L'] },
+        { name: '香草巴斯克', category: '甜點', kind: 'meal', priceM: 130, priceL: 130 },
+      ],
+    });
+
+    assert.equal(menu.items[0].kind, 'drink');
+    assert.equal(menu.items[1].kind, 'meal');
+  });
 });

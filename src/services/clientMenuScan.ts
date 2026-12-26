@@ -8,7 +8,7 @@ export type ScanProgress = {
 };
 
 const MENU_SCAN_PROMPT =
-  '你是辨識台灣菜單的助手。菜單可能是手搖飲料，也可能是便當或一般餐廳。請完整讀取這張菜單圖片，提取店家名稱、電話、分類、所有品項與價格，以及加料或加點。所有文字一律使用繁體中文，價格必須是新台幣整數。不要遺漏菜單上的品項，也不要捏造不存在的品項、杯型、甜度或冰量。menuKind：有中杯、大杯、M、L、甜度或冰量，或明顯是飲料店時填 drink；便當、燴飯、套餐、簡餐或一般餐廳菜色填 meal。飲料品項看杯型標示：只有大杯時 sizes 填 ["L"]，priceL 填菜單價格，priceM 填相同價格；只有中杯時 sizes 填 ["M"]；同時有中杯與大杯時 sizes 填 ["M","L"]。像 50:65、50/65 這種兩個價格，前者是中杯、後者是大杯。飲料菜單完全沒有杯型標示且只有一個價格時，sizes 填 ["M","L"]，兩個價格都填該價格。餐點品項不要填 sizes，priceM 與 priceL 都填該品項價格，allowHot 填 false。便當店若另賣紅茶、奶茶、咖啡，那些品項仍依飲料規則填杯型，不要把整張菜單都當成飲料。若菜單沒有加料或加點，toppings 回傳空陣列，不要自行補常見加料。sugarOptions 與 iceOptions 只填菜單印出的原文；沒寫就留空。飲料標示可做熱飲時 allowHot 為 true，限冰飲為 false。若同一行寫成「燉飯 / 義大利麵」且只有一個價格，請拆成兩個品項，例如青醬燉飯與青醬義大利麵，兩個價格都填該行價格。';
+  '你是辨識台灣菜單的助手。菜單可能是手搖飲料、便當、一般餐廳，也可能是飲料與餐點混合的一整份菜單。請完整讀取圖片中的所有品項與價格，不要遺漏左欄、右欄、分欄、甜點或加購區。所有文字一律使用繁體中文，品項名稱必須保留菜單原意，價格必須是新台幣整數，不要把分類標題、說明文字或加購價誤讀成品項名稱。每個 items 品項都要填 kind：飲料、咖啡、果汁、氣泡飲、茶類填 drink；飯、麵、燉飯、便當、三明治、沙拉、小點、甜點、濃湯填 meal。餐點不要填 sizes，也不要把熱飲或冰飲選項套用到餐點。飲料看杯型標示：只有大杯時 sizes 填 ["L"]；只有中杯時 sizes 填 ["M"]；中大杯都有時填 ["M","L"]；完全沒有杯型標示且只有一個價格時，也可以填 ["M","L"]。餐點的 priceM、priceL 都填菜單單一價格。加購區只能填 toppings；「燕麥奶 +20」等加價選項不應變成套餐品項。若菜單沒有加料或加點，toppings 回傳空陣列，不要自行補常見加料。sugarOptions 與 iceOptions 只填菜單印出的原文；沒寫就留空。若同一行寫成「燉飯 / 義大利麵」且只有一個價格，請拆成兩個品項。';
 
 async function scanMenuViaApi(
   imageBase64: string,
@@ -74,6 +74,7 @@ async function scanMenuViaFirebaseAi(
               properties: {
                 name: Schema.string(),
                 category: Schema.string(),
+                kind: Schema.string(),
                 priceM: Schema.integer(),
                 priceL: Schema.integer(),
                 sizes: Schema.array({ items: Schema.string() }),
@@ -81,7 +82,7 @@ async function scanMenuViaFirebaseAi(
                 allowHot: Schema.boolean(),
                 popular: Schema.boolean(),
               },
-              optionalProperties: ['description', 'allowHot', 'popular', 'priceL', 'sizes'],
+              optionalProperties: ['description', 'allowHot', 'popular', 'priceL', 'sizes', 'kind'],
             }),
           }),
           toppings: Schema.array({
@@ -166,7 +167,7 @@ async function scanMenuViaOcr(
 
   try {
     await worker.setParameters({
-      tessedit_pageseg_mode: tesseract.PSM.SINGLE_BLOCK,
+      tessedit_pageseg_mode: tesseract.PSM.SPARSE_TEXT,
       preserve_interword_spaces: '1',
     });
     const original = await worker.recognize(previewUrl);
