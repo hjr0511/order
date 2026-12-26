@@ -116,4 +116,20 @@ describe('normalizeMenuData', () => {
       { name: '燕麥奶', price: 20 },
     ]);
   });
+
+  it('supports at least 160 scanned menu items', () => {
+    const menu = normalizeMenuData({
+      shopName: '大型菜單',
+      items: Array.from({ length: 161 }, (_, index) => ({
+        name: `品項${index + 1}`,
+        category: '飲品',
+        kind: 'drink',
+        priceM: 50,
+        priceL: 60,
+        sizes: ['M', 'L'],
+      })),
+    });
+
+    assert.equal(menu.items.length, 160);
+  });
 });

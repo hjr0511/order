@@ -86,7 +86,7 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
   const sourceItems = Array.isArray(raw?.items) ? raw.items : [];
   const promotedToppings: ToppingOption[] = [];
   const items: MenuItem[] = sourceItems
-    .slice(0, 80)
+    .slice(0, 160)
     .filter((item) => typeof item?.name === 'string')
     .flatMap((item, idx) => {
       const prices = normalizeItemPrices(item);
@@ -114,7 +114,7 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
         ...(item.kind === 'meal' || item.kind === 'drink' ? { kind: item.kind } : {}),
       }];
     });
-  const splitItems = splitChoiceItems(items, 80);
+  const splitItems = splitChoiceItems(items, 160);
 
   const categorySet = new Set<string>();
   if (Array.isArray(raw?.categories)) {
