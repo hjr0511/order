@@ -168,7 +168,7 @@
         },
         "items": {
           "type": "array",
-          "description": "Bounded list of drink menu items (max 160)."
+          "description": "Bounded list of drink menu items (max 80)."
         },
         "toppings": {
           "type": "array",

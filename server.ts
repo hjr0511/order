@@ -65,7 +65,7 @@ const menuSchema = {
         },
         required: ['name', 'category', 'kind', 'priceM', 'priceL', 'description', 'allowHot', 'popular'],
       },
-      description: '從菜單辨識出的所有品項（最多 160 項）',
+      description: '從菜單辨識出的所有品項（最多 80 項）',
     },
     toppings: {
       type: 'array',

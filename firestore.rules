@@ -98,7 +98,7 @@ service cloud.firestore {
         isValidId(d.hostId) &&
         d.shopName is string && d.shopName.size() >= 1 && d.shopName.size() <= 80 &&
         d.categories is list && d.categories.size() >= 1 && d.categories.size() <= 20 && d.categories[0] is string &&
-        d.items is list && d.items.size() >= 1 && d.items.size() <= 160 && d.items[0] is map &&
+        d.items is list && d.items.size() >= 1 && d.items.size() <= 80 && d.items[0] is map &&
         d.toppings is list && d.toppings.size() <= 25 && (d.toppings.size() == 0 || d.toppings[0] is map) &&
         (!('sugarOptions' in d) || (d.sugarOptions is list && d.sugarOptions.size() <= 12 && (d.sugarOptions.size() == 0 || d.sugarOptions[0] is string))) &&
         (!('iceOptions' in d) || (d.iceOptions is list && d.iceOptions.size() <= 12 && (d.iceOptions.size() == 0 || d.iceOptions[0] is string))) &&
