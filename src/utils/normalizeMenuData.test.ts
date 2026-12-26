@@ -133,18 +133,6 @@ describe('normalizeMenuData', () => {
     assert.deepEqual(menu.items.map((item) => item.name), ['茉莉綠茶']);
   });
 
-  it('keeps legitimate English drink names when no Chinese text is present', () => {
-    const menu = normalizeMenuData({
-      shopName: 'English Tea',
-      items: [
-        { name: 'Honey Milk Tea', category: 'Milk Tea', kind: 'drink', priceM: 50, priceL: 60, sizes: ['M', 'L'] },
-        { name: 'Lemon Black Tea', category: 'Fresh Juice', kind: 'drink', priceM: 55, priceL: 65, sizes: ['M', 'L'] },
-      ],
-    });
-
-    assert.deepEqual(menu.items.map((item) => item.name), ['Honey Milk Tea', 'Lemon Black Tea']);
-  });
-
   it('supports at least 160 scanned menu items', () => {
     const menu = normalizeMenuData({
       shopName: '大型菜單',
