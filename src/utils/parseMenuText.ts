@@ -147,8 +147,7 @@ function splitCategoryAndSizes(line: string): { name: string; sizes: DrinkSize[]
 }
 
 function parsePrices(line: string): { name: string; prices: number[] } | null {
-  const normalizedPair = line.replace(/(\d)\s*[:：]\s*(\d)/g, '$1/$2');
-  const pair = normalizedPair.match(/^(.*?)(\d{1,4})\s*[\/／]\s*(\d{1,4})\s*元?$/);
+  const pair = line.match(/^(.*?)(\d{1,4})\s*[\/／:：]\s*(\d{1,4})\s*元?$/);
   if (pair) {
     return { name: pair[1].trim(), prices: [Number(pair[2]), Number(pair[3])] };
   }

@@ -57,53 +57,17 @@ function normalizeItemPrices(item: Partial<MenuItem> & { size?: unknown; sizeMod
   return sizes ? { priceM, priceL, sizes } : { priceM, priceL };
 }
 
-function normalizeScanItemName(value: unknown): string {
-  return String(value || '')
-    .replace(/[()（）]/g, ' ')
-    .replace(/[★☆*＊]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 60);
-}
-
-function looksLikeScannedTopping(name: string, category: string, price: number): boolean {
-  if (price > 50) return false;
-  const compact = name.toLowerCase();
-  if (/燕麥奶|燕麥|oat ?milk/.test(compact)) return true;
-  if (!/加購|加料|配料|加點|topping/i.test(category)) return false;
-  return /珍珠|椰果|粉粿|愛玉|布丁|奶蓋|仙草|茶凍|蘆薈|粉角|芋圓|溫泉蛋/.test(name);
-}
-
-function looksLikeScanNoiseName(name: string): boolean {
-  const compact = name.trim();
-  if (!compact) return true;
-  if (/^[A-Za-z]{1,2}$/.test(compact)) return true;
-  if (/^[A-Za-z]+$/.test(compact) && compact.length === 1) return true;
-  return false;
-}
-
 export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): MenuData {
   const sourceItems = Array.isArray(raw?.items) ? raw.items : [];
-  const promotedToppings: ToppingOption[] = [];
   const items: MenuItem[] = sourceItems
     .slice(0, 80)
-    .filter((item) => typeof item?.name === 'string')
+    .filter((item) => typeof item?.name === 'string' && item.name.trim().length > 0)
     .flatMap((item, idx) => {
       const prices = normalizeItemPrices(item);
       if (!prices) return [];
-      const name = normalizeScanItemName(item.name);
-      if (!name || looksLikeScanNoiseName(name)) return [];
-      const category = String(item.category || '招牌飲品').trim().slice(0, 30) || '招牌飲品';
-      if (looksLikeScannedTopping(name, category, prices.priceM)) {
-        const toppingName = name.replace(/\s+/g, '').replace(/Oat ?Milk/gi, '燕麥奶');
-        if (!promotedToppings.some((entry) => entry.name === toppingName)) {
-          promotedToppings.push({ name: toppingName.slice(0, 24), price: prices.priceM });
-        }
-        return [];
-      }
       return [{
         id: typeof item.id === 'string' && item.id ? item.id : `scan_${Date.now()}_${idx}`,
-        name,
+        name: String(item.name).trim().slice(0, 60),
         category: String(item.category || '招牌飲品').trim().slice(0, 30) || '招牌飲品',
         priceM: prices.priceM,
         priceL: prices.priceL,
@@ -141,11 +105,6 @@ export function normalizeMenuData(raw: Partial<MenuData> | null | undefined): Me
           }];
         })
     : [];
-  for (const topping of promotedToppings) {
-    if (toppings.length < 20 && !toppings.some((entry) => entry.name === topping.name)) {
-      toppings.push(topping);
-    }
-  }
 
   const sugarOptions = normalizeOptionList(raw?.sugarOptions);
   const iceOptions = normalizeOptionList(raw?.iceOptions);

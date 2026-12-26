@@ -98,22 +98,4 @@ describe('normalizeMenuData', () => {
     assert.equal(menu.items[0].kind, 'drink');
     assert.equal(menu.items[1].kind, 'meal');
   });
-
-  it('moves scanned add-ons to toppings and drops short OCR noise', () => {
-    const menu = normalizeMenuData({
-      shopName: '咖啡餐廳',
-      items: [
-        { name: 'it', category: '招牌飲品', kind: 'drink', priceM: 150, priceL: 150 },
-        { name: '燕麥奶', category: '加購區', kind: 'drink', priceM: 20, priceL: 20 },
-        { name: 'Oatmilk', category: '加購區', kind: 'drink', priceM: 20, priceL: 20 },
-        { name: '巧克力拿鐵', category: '招牌飲品', kind: 'drink', priceM: 20, priceL: 20 },
-      ],
-      toppings: [],
-    });
-
-    assert.deepEqual(menu.items.map((item) => item.name), ['巧克力拿鐵']);
-    assert.deepEqual(menu.toppings, [
-      { name: '燕麥奶', price: 20 },
-    ]);
-  });
 });
