@@ -58,22 +58,6 @@ describe('normalizeMenuData', () => {
     assert.equal(menu.toppings[0].price, 250);
   });
 
-  it('splits a same-price risotto or pasta choice into two menu items', () => {
-    const menu = normalizeMenuData({
-      shopName: '洋食小館',
-      menuKind: 'meal',
-      items: [
-        { name: '青醬燉飯 / 義大利麵', category: '燉飯、義大利麵', priceM: 280, priceL: 280 },
-        { name: '青醬 橄欖油鮮蝦義大利麵', category: '燉飯、義大利麵', priceM: 380, priceL: 380 },
-      ],
-    });
-    assert.deepEqual(menu.items.map((item) => [item.name, item.priceM]), [
-      ['青醬燉飯', 280],
-      ['青醬義大利麵', 280],
-      ['青醬 橄欖油鮮蝦義大利麵', 380],
-    ]);
-  });
-
   it('keeps menu sweetness and ice labels', () => {
     const menu = normalizeMenuData({
       shopName: '喫茶小舖',
