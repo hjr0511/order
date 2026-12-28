@@ -526,7 +526,7 @@ export default function App() {
   const handleMenuKindChange = async (kind: MenuKind) => {
     if (menuKindOf(currentMenu) === kind || currentMenu.items.length === 0) return;
     if (isCloudRoom && (!isHost || currentRoomStatus !== 'open' || !activeRoomId || !user)) return;
-    const nextMenu = applyMenuKind(currentMenu, kind, false);
+    const nextMenu = applyMenuKind(currentMenu, kind, true);
     try {
       if (isCloudRoom && activeRoomId && user) {
         await updateRoomMenu(activeRoomId, user.uid, nextMenu);
