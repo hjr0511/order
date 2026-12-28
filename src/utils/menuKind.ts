@@ -76,7 +76,6 @@ const DRINK_ITEM_HINTS = [
   '有氣泡',
   '特調',
   '經典',
-  '鮮奶',
   '氣泡飲',
 ];
 
@@ -92,12 +91,10 @@ export function itemKindOf(
   return menuKindOf(menu);
 }
 
-export function looksLikeDrinkItem(name: string, category = ''): boolean {
-  const text = `${category} ${name}`;
-  return (
-    DRINK_ITEM_HINTS.some((hint) => text.includes(hint)) ||
-    /茶飲|咖啡|氣泡|鮮奶|果汁|特調|經典/.test(text)
-  );
+export function orderKindOf(order: Pick<DrinkOrder, 'kind' | 'ice' | 'sugar'>): MenuKind {
+  if (order.kind === 'meal' || order.kind === 'drink') return order.kind;
+  if (!order.ice && !order.sugar) return 'meal';
+  return 'drink';
 }
 
 export function orderUnit(kind: MenuKind): '杯' | '份' {
@@ -106,7 +103,10 @@ export function orderUnit(kind: MenuKind): '杯' | '份' {
 
 export function looksLikeDrinkItem(name: string, category = ''): boolean {
   const text = `${category} ${name}`;
-  return DRINK_ITEM_HINTS.some((hint) => text.includes(hint)) || /茶飲|咖啡/.test(text);
+  return (
+    DRINK_ITEM_HINTS.some((hint) => text.includes(hint)) ||
+    /茶飲|咖啡|氣泡|鮮奶|果汁|特調|經典/.test(text)
+  );
 }
 
 export function looksLikeMealItem(name: string, category = ''): boolean {
@@ -122,7 +122,9 @@ function itemDrinkScore(item: Pick<MenuItem, 'name' | 'category' | 'sizes'>): nu
   return 0;
 }
 
-export function detectMenuKind(menu: Pick<MenuData, 'shopName' | 'categories' | 'items' | 'sugarOptions' | 'iceOptions' | 'menuKind'>): MenuKind {
+export function detectMenuKind(
+  menu: Pick<MenuData, 'shopName' | 'categories' | 'items' | 'sugarOptions' | 'iceOptions' | 'menuKind'>,
+): MenuKind {
   if (menu.menuKind === 'meal' || menu.menuKind === 'drink') return menu.menuKind;
 
   let mealScore = 0;
