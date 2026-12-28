@@ -92,10 +92,12 @@ export function itemKindOf(
   return menuKindOf(menu);
 }
 
-export function orderKindOf(order: Pick<DrinkOrder, 'kind' | 'ice' | 'sugar'>): MenuKind {
-  if (order.kind === 'meal' || order.kind === 'drink') return order.kind;
-  if (!order.ice && !order.sugar) return 'meal';
-  return 'drink';
+export function looksLikeDrinkItem(name: string, category = ''): boolean {
+  const text = `${category} ${name}`;
+  return (
+    DRINK_ITEM_HINTS.some((hint) => text.includes(hint)) ||
+    /茶飲|咖啡|氣泡|鮮奶|果汁|特調|經典/.test(text)
+  );
 }
 
 export function orderUnit(kind: MenuKind): '杯' | '份' {
