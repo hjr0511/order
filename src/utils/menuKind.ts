@@ -68,6 +68,16 @@ const DRINK_ITEM_HINTS = [
   '氣泡',
   '冬瓜',
   '優酪',
+  '喝經典',
+  '喝特調',
+  '氣泡感',
+  '有鮮奶',
+  '有果汁',
+  '有氣泡',
+  '特調',
+  '經典',
+  '鮮奶',
+  '氣泡飲',
 ];
 
 export function menuKindOf(menu: Pick<MenuData, 'menuKind'> | null | undefined): MenuKind {
