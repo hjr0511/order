@@ -401,7 +401,10 @@ export default function App() {
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const currentKind = menuKindOf(currentMenu);
     return currentMenu.items.filter((item) => {
+      const itemKind = itemKindOf(currentMenu, item);
+      const matchKind = itemKind === currentKind;
       const matchCat =
         selectedCategory === '全部' || item.category === selectedCategory;
       const matchQuery =
@@ -409,9 +412,9 @@ export default function App() {
         item.name.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
         item.description.toLowerCase().includes(q);
-      return matchCat && matchQuery;
+      return matchKind && matchCat && matchQuery;
     });
-  }, [currentMenu.items, selectedCategory, searchQuery]);
+  }, [currentMenu, selectedCategory, searchQuery]);
 
   const quickOrdererNames = useMemo(() => {
     const set = new Set<string>();
