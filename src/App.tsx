@@ -393,11 +393,16 @@ export default function App() {
     ],
   );
 
-  // Categories & Filtered menu items
-  const allCategories = useMemo(
-    () => ['全部', ...currentMenu.categories],
-    [currentMenu.categories],
-  );
+  const allCategories = useMemo(() => {
+    const currentKind = menuKindOf(currentMenu);
+    const cats = new Set<string>();
+    for (const item of currentMenu.items) {
+      if (itemKindOf(currentMenu, item) === currentKind && item.category) {
+        cats.add(item.category);
+      }
+    }
+    return ['全部', ...Array.from(cats)];
+  }, [currentMenu]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
