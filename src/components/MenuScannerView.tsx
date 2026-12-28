@@ -53,3 +53,5 @@ async function compressImageToBase64(file: File): Promise<{ base64: string; mime
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext('2d');
+);
+};
